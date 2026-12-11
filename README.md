@@ -4,7 +4,7 @@ Automatic no-backend low-config Google-Sheets-backed [CRUD](https://en.wikipedia
 
 ## AI Disclosure
 
-The idea, overall architecture, and this readme are all human-produced. The code will likely involve significant AI contributions, but all such contributions will be reviewed & scrutinized by a human.
+The idea, overall architecture, and this readme (except where otherwise noted) are all human-produced. The code will likely involve significant AI contributions, but all such contributions will be reviewed & scrutinized by a human.
 
 ## How it works
 
