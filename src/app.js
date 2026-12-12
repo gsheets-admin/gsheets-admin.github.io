@@ -83,6 +83,7 @@ Alpine.data('app', () => ({
       return this.loadRecentSpreadsheets();
     }
     if (`${this.id}/${this.gid}` !== this.loadedSheetKey) await this.loadSelectedSheet();
+    else this.phase = 'ready'; // already loaded, e.g. when coming back from the landing page
     this.resetDraftValues();
   },
 

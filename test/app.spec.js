@@ -130,6 +130,18 @@ test.describe('landing page', () => {
     await expect(listRows(page)).toHaveText(['A-1']);
   });
 
+  test('going back from the landing page shows the sheet again', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.getByRole('link', { name: 'gsheets-admin' }).click();
+    await expect(page.getByLabel('Google Sheets URL')).toBeVisible();
+    await page.goBack();
+
+    await expect(listRows(page)).toHaveCount(3);
+  });
+
   test("doesn't list spreadsheets when signed out", async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await page.goto('/');
