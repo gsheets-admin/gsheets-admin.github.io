@@ -29,6 +29,7 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
 - ✅ Open a spreadsheet via a `#/<id>/<gid>` URL (or paste a Google Sheets URL on the landing page)
 - ✅ A URL with just a spreadsheet ID (`#/<id>`) opens its first sheet
 - ✅ OAuth token-model sign-in with the `drive.file` scope, plus a Google Picker step to grant access to the specific spreadsheet
+- ✅ Stay signed in across page reloads and tabs (the access token is kept in `localStorage` until it expires)
 - ✅ Switch between sheets (tabs) of a spreadsheet
 - ✅ List records (row 1 = field names; every non-empty row below = a record)
 - ✅ Client-side search across all fields, kept in the URL (`?q=…`)

@@ -7,8 +7,18 @@ const config = await import('../config.js').then((m) => m.default, () => null);
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
+// The access token lasts about an hour. Keep it in localStorage so reloading the page, closing the tab
+// or opening another tab doesn't sign the user out before then.
+const TOKEN_KEY = 'gsheets-admin:token';
+
 let tokenClient;
-let token = null; // { value, expiresAt }
+let token = JSON.parse(localStorage.getItem(TOKEN_KEY)); // { value, expiresAt } or null
+
+function setToken(newToken) {
+  token = newToken;
+  if (token) localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
+  else localStorage.removeItem(TOKEN_KEY);
+}
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -31,7 +41,7 @@ export async function init() {
 }
 
 export const hasToken = () => token !== null && Date.now() < token.expiresAt;
-export const clearToken = () => (token = null);
+export const clearToken = () => setToken(null);
 
 /**
  * Request an access token via a Google popup. Call this directly from a click handler, without
@@ -42,7 +52,7 @@ export function authorize() {
     tokenClient ??= window.google.accounts.oauth2.initTokenClient({ client_id: config.clientId, scope: SCOPE });
     tokenClient.callback = (resp) => {
       if (resp.error) return reject(new Error(resp.error_description || resp.error));
-      token = { value: resp.access_token, expiresAt: Date.now() + (resp.expires_in - 60) * 1000 };
+      setToken({ value: resp.access_token, expiresAt: Date.now() + (resp.expires_in - 60) * 1000 });
       resolve();
     };
     tokenClient.error_callback = (err) => reject(new Error(err.message || err.type));

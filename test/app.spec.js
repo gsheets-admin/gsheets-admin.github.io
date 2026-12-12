@@ -88,6 +88,29 @@ test.describe('startup', () => {
 
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   });
+
+  test('stays signed in after reloading the page', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.reload();
+
+    await expect(listRows(page)).toHaveCount(3);
+  });
+
+  test('forgets a stored token that stops working', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    sheetsApi.expireToken();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  });
 });
 
 test.describe('record IDs', () => {
@@ -101,7 +124,6 @@ test.describe('record IDs', () => {
     expect(metadata[1][0]).toMatchObject({ metadataKey: 'r', visibility: 'PROJECT' });
 
     await page.reload();
-    await page.getByRole('button', { name: 'Sign in with Google' }).click();
     await expect(listRows(page)).toHaveCount(3);
     expect(sheetsApi.requestsMatching('POST', /:batchUpdate$/)).toHaveLength(1);
   });
@@ -116,7 +138,6 @@ test.describe('record IDs', () => {
     sheetsApi.insertRow(ID, 'People', 1, ['Zed', '', 'zed@example.com', '1']);
     await page.reload();
     expect(page.url()).toBe(permalink);
-    await page.getByRole('button', { name: 'Sign in with Google' }).click();
 
     await expect(viewField(page, 'Email')).toHaveText('carol@example.com');
     await expect(page.getByText('Row 6')).toBeVisible();
@@ -142,7 +163,6 @@ test.describe('list', () => {
     await expect(page).toHaveURL(`/#/${ID}/0?q=BOB`);
 
     await page.reload();
-    await page.getByRole('button', { name: 'Sign in with Google' }).click();
     await expect(page.getByRole('searchbox', { name: 'Search records' })).toHaveValue('BOB');
     await expect(listRows(page)).toHaveCount(1);
   });
