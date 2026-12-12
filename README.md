@@ -16,7 +16,7 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
 
 ## Usage
 
-1. Visit https://vergenzt.github.io/gsheets-admin#/<ID>/<GID>, where `id` (for the overall spreadsheet) and `gid` (for the specific sheet) come from the URL of the Google Sheet you want to administer.
+1. Visit https://gsheets-admin.github.io/#/<ID>/<GID>, where `id` (for the overall spreadsheet) and `gid` (for the specific sheet) come from the URL of the Google Sheet you want to administer.
 2. Follow the prompts to authorize the frontend-only `gsheets-admin` application to access the spreadsheet.
 3. Voilà! You now have a beautiful and customizable [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete) UI automatically derived from the rows and columns in your spreadsheet, allowing you to: list and search records; view/edit/delete individual records on a full page form; manage field or field-value notes via the cell notes feature; and collaborate and communicate in per-record or even per-field comment streams, all backed by real Google Sheets data that you can view or edit in the native Google Sheets UI too.
 
@@ -69,8 +69,8 @@ The app is plain static files with no build step ([Alpine.js](https://alpinejs.d
 
 1. In a Google Cloud project, enable the **Google Sheets API** and **Google Picker API**.
 2. Configure the OAuth consent screen and add the `https://www.googleapis.com/auth/drive.file` scope.
-3. Create an **OAuth client ID** (type "Web application") whose authorized JavaScript origins include where you serve the app (e.g. `http://localhost:8000` and `https://vergenzt.github.io`).
-4. Create an **API key** and restrict it to the Picker API. If you also restrict its HTTP referrers, list just the site's *origin*, with no path or wildcard (e.g. `https://vergenzt.github.io`): browsers send only the origin as the referrer for the Picker's cross-site requests, and a restriction with a path, or even `/*`, rejects the key ("The API developer key is invalid").
+3. Create an **OAuth client ID** (type "Web application") whose authorized JavaScript origins include where you serve the app (e.g. `http://localhost:8000` and `https://gsheets-admin.github.io`).
+4. Create an **API key** and restrict it to the Picker API. If you also restrict its HTTP referrers, list just the site's *origin*, with no path or wildcard (e.g. `https://gsheets-admin.github.io`): browsers send only the origin as the referrer for the Picker's cross-site requests, and a restriction with a path, or even `/*`, rejects the key ("The API developer key is invalid").
 
 None of these values are secrets (they're visible to anyone who loads the page), but they're specific to one deployment, so they stay out of the repo.
 
