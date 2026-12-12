@@ -1,10 +1,11 @@
-// In-memory stand-in for the parts of the Google Sheets API the app uses, served to the browser via
-// Playwright request interception (see test/fixtures.js).
+// In-memory stand-in for the parts of the Google Sheets API (and the Drive API's file list) the app
+// uses, served to the browser via Playwright request interception (see test/fixtures.js).
 //
 // It models what the app relies on, not the whole API:
 // - Each row is an object holding its cells and its developer metadata, so inserting/deleting rows
 //   moves metadata along with its row, as in the real API.
-// - A spreadsheet is invisible (404) until "picked" in the Picker, as with the `drive.file` scope.
+// - A spreadsheet is invisible (404, and absent from Drive's file list) until "picked" in the Picker,
+//   as with the `drive.file` scope. The file list puts the most recently picked first.
 // - Requests need the current fake access token, or get a 401.
 //
 // It encodes our *understanding* of the API: tests passing against it doesn't prove the real API
@@ -56,6 +57,7 @@ export class FakeSheetsApi {
 
   #spreadsheets = new Map();
   #nextMetadataId = 1000;
+  #lastGrantedAt = 0; // stands in for Drive's "recency" ordering
 
   /**
    * @param {{ id: string, title: string, granted?: boolean,
@@ -65,6 +67,7 @@ export class FakeSheetsApi {
     this.#spreadsheets.set(id, {
       title,
       granted,
+      grantedAt: granted ? ++this.#lastGrantedAt : null,
       sheets: sheets.map((s) => ({ sheetId: s.sheetId, title: s.title, rows: s.rows.map((r) => this.#newRow(r)) })),
     });
   }
@@ -105,13 +108,16 @@ export class FakeSheetsApi {
   pick(fileIds) {
     if (this.pickerAction === 'cancel') return { action: 'cancel' };
     const ids = fileIds.split(',');
-    for (const id of ids) if (this.#spreadsheets.has(id)) this.#spreadsheets.get(id).granted = true;
+    for (const id of ids) {
+      const ss = this.#spreadsheets.get(id);
+      if (ss) Object.assign(ss, { granted: true, grantedAt: ++this.#lastGrantedAt });
+    }
     return { action: 'picked', docs: ids.map((id) => ({ id })) };
   }
 
   // ---- HTTP ----
 
-  /** Playwright route handler for https://sheets.googleapis.com/** */
+  /** Playwright route handler for https://sheets.googleapis.com/** and https://www.googleapis.com/drive/v3/files */
   async handle(route) {
     const req = route.request();
     const url = new URL(req.url());
@@ -129,6 +135,10 @@ export class FakeSheetsApi {
   }
 
   #dispatch(method, url, body) {
+    if (url.hostname === 'www.googleapis.com') {
+      if (method === 'GET' && url.pathname === '/drive/v3/files') return this.#listFiles(url.searchParams);
+      throw new HttpError(501, `Fake Drive API doesn't implement ${method} ${url.pathname}`);
+    }
     const rest = decodeURIComponent(url.pathname).slice(BASE_PATH.length);
     const [, id, suffix] = rest.match(/^([^/:]+)(.*)$/);
     const ss = this.#spreadsheet(id);
@@ -145,6 +155,17 @@ export class FakeSheetsApi {
     if (method === 'POST' && append) return this.#append(ss, parseRange(append[1]), url.searchParams, body);
 
     throw new HttpError(501, `Fake Sheets API doesn't implement ${method} ${url.pathname}`);
+  }
+
+  #listFiles(params) {
+    if (!params.get('q')?.includes("mimeType = 'application/vnd.google-apps.spreadsheet'")) {
+      throw new HttpError(501, 'Fake Drive API only lists spreadsheets');
+    }
+    const files = [...this.#spreadsheets]
+      .filter(([, ss]) => ss.granted)
+      .sort(([, a], [, b]) => b.grantedAt - a.grantedAt)
+      .map(([id, ss]) => ({ id, name: ss.title }));
+    return { files: files.slice(0, Number(params.get('pageSize') ?? 100)) };
   }
 
   #getProperties(id, ss) {

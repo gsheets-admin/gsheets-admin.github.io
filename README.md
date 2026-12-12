@@ -31,6 +31,7 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
 - ✅ OAuth token-model sign-in with the `drive.file` scope, plus a Google Picker step to grant access to the specific spreadsheet
 - ✅ Stay signed in across page reloads and tabs (the access token is kept in `localStorage` until it expires)
 - ✅ Switch between sheets (tabs) of a spreadsheet
+- ✅ Recent spreadsheets on the landing page when signed in (the `drive.file` scope means Drive lists only files picked for this app)
 - ✅ List records (row 1 = field names; every non-empty row below = a record)
 - ✅ Client-side search across all fields, kept in the URL (`?q=…`)
 - ✅ View a record on its own page (`#/<id>/<gid>/<recordId>`)
@@ -68,7 +69,7 @@ The app is plain static files with no build step ([Alpine.js](https://alpinejs.d
 
 ### Google Cloud setup
 
-1. In a Google Cloud project, enable the **Google Sheets API** and **Google Picker API**.
+1. In a Google Cloud project, enable the **Google Sheets API**, **Google Picker API** and **Google Drive API** (used only to list the spreadsheets you've opened in the app).
 2. Configure the OAuth consent screen and add the `https://www.googleapis.com/auth/drive.file` scope.
 3. Create an **OAuth client ID** (type "Web application") whose authorized JavaScript origins include where you serve the app (e.g. `http://localhost:8000` and `https://gsheets-admin.github.io`).
 4. Create an **API key** and restrict it to the Picker API. If you also restrict its HTTP referrers, list just the site's *origin*, with no path or wildcard (e.g. `https://gsheets-admin.github.io`): browsers send only the origin as the referrer for the Picker's cross-site requests, and a restriction with a path, or even `/*`, rejects the key ("The API developer key is invalid").

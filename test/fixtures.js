@@ -3,7 +3,8 @@
 // - The app's own files are served from disk at http://app.test/ (no web server needed), with
 //   test/fakes/config.js standing in for the generated config.js.
 // - Google's client libraries are replaced by test/fakes/{gsi-client,gapi}.js.
-// - The Sheets API is replaced by an in-memory FakeSheetsApi (the `sheetsApi` fixture).
+// - The Sheets API (and Drive's file list) is replaced by an in-memory FakeSheetsApi (the
+//   `sheetsApi` fixture).
 //
 // Alpine.js and Pico CSS still load from their CDN.
 import { test as base, expect } from '@playwright/test';
@@ -28,6 +29,7 @@ export const test = base.extend({
     await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ path: fake('gsi-client.js') }));
     await page.route('https://apis.google.com/js/api.js', (route) => route.fulfill({ path: fake('gapi.js') }));
     await page.route('https://sheets.googleapis.com/**', (route) => sheetsApi.handle(route));
+    await page.route(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files(\?|$)/, (route) => sheetsApi.handle(route));
     await page.exposeFunction('fakeTokenRequested', () => sheetsApi.issueToken());
     await page.exposeFunction('fakePicker', (fileIds) => sheetsApi.pick(fileIds));
     await use(page);

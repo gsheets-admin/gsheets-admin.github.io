@@ -55,6 +55,7 @@ Alpine.data('app', () => ({
   sheet: null, // properties of the selected sheet: { sheetId, title }
   fields: [],
   records: [],
+  recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
   draftValues: [], // form values for the current record, parallel to `fields`
@@ -77,7 +78,10 @@ Alpine.data('app', () => ({
   async syncWithUrlHash() {
     Object.assign(this, parseUrlHash());
     this.successMessage = null;
-    if (!this.id) return (this.phase = 'landing');
+    if (!this.id) {
+      this.phase = 'landing';
+      return this.loadRecentSpreadsheets();
+    }
     if (`${this.id}/${this.gid}` !== this.loadedSheetKey) await this.loadSelectedSheet();
     this.resetDraftValues();
   },
@@ -128,6 +132,18 @@ Alpine.data('app', () => ({
       // With the drive.file scope, a file the user hasn't picked for this app looks nonexistent.
       if (e.status === 403 || e.status === 404) this.phase = 'needs-file-access';
       else this.showError(e);
+    }
+  },
+
+  /** Fill the landing page's recent-files list, if signed in. It's optional, so failures just leave it empty. */
+  async loadRecentSpreadsheets() {
+    if (!google.hasToken()) return (this.recentSpreadsheets = []);
+    try {
+      const files = await sheets.listRecentSpreadsheets();
+      this.recentSpreadsheets = files.map((f) => ({ name: f.name, hash: buildUrlHash({ id: f.id }) }));
+    } catch (e) {
+      console.error(e);
+      this.recentSpreadsheets = [];
     }
   },
 

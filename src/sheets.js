@@ -24,6 +24,22 @@ function colLetter(col) {
   return s;
 }
 
+/**
+ * The spreadsheets this app can open, most recently used first. With the `drive.file` scope, Drive
+ * lists only the files the user has picked for this app, which makes it a "recent files" list.
+ * @returns {Promise<{ id: string, name: string }[]>}
+ */
+export async function listRecentSpreadsheets() {
+  const params = new URLSearchParams({
+    q: "mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false",
+    orderBy: 'recency desc',
+    pageSize: '10',
+    fields: 'files(id,name)',
+  });
+  const res = await request('GET', `https://www.googleapis.com/drive/v3/files?${params}`);
+  return res.files;
+}
+
 export function getSpreadsheet(id) {
   const fields = 'spreadsheetUrl,properties.title,sheets.properties(sheetId,title)';
   return request('GET', `${API}/${id}?fields=${encodeURIComponent(fields)}`);

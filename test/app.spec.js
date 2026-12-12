@@ -113,6 +113,32 @@ test.describe('startup', () => {
   });
 });
 
+test.describe('landing page', () => {
+  test('lists spreadsheets picked for the app, most recent first, when signed in', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    sheetsApi.addSpreadsheet({ id: 'other', title: 'Budget', granted: false, sheets: [{ sheetId: 0, title: 'Sheet1', rows: [['Item']] }] });
+    sheetsApi.addSpreadsheet({ id: 'newer', title: 'Inventory', sheets: [{ sheetId: 7, title: 'Stock', rows: [['SKU'], ['A-1']] }] });
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.goto('/');
+    const recent = page.locator('main section', { hasText: 'Recent spreadsheets' }).getByRole('listitem');
+    await expect(recent).toHaveText(['Inventory', 'Team Roster']); // 'Budget' wasn't picked
+
+    await page.getByRole('link', { name: 'Inventory' }).click();
+    await expect(page).toHaveURL('/#/newer/7');
+    await expect(listRows(page)).toHaveText(['A-1']);
+  });
+
+  test("doesn't list spreadsheets when signed out", async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.goto('/');
+    await expect(page.getByLabel('Google Sheets URL')).toBeVisible();
+    await expect(page.getByText('Recent spreadsheets')).toBeHidden();
+    expect(sheetsApi.requestsMatching('GET', /drive/)).toHaveLength(0);
+  });
+});
+
 test.describe('record IDs', () => {
   test('assigns each record a permanent ID once, on first load', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
