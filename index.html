@@ -6,7 +6,6 @@
     <title>gsheets-admin</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css" />
     <link rel="stylesheet" href="style.css" />
-    <!-- `defer` and module scripts run in document order, so these load before app.js runs. -->
     <script src="https://accounts.google.com/gsi/client" defer></script>
     <script src="https://apis.google.com/js/api.js" defer></script>
     <script type="module" src="src/app.js"></script>
@@ -123,16 +122,14 @@
               <li x-text="`Row ${currentRecord.rowIndex + 1}`"></li>
             </ul>
           </nav>
-          <table>
-            <tbody>
-              <template x-for="(f, i) in fields" :key="f.col">
-                <tr>
-                  <th scope="row" x-text="f.name"></th>
-                  <td x-text="currentRecord.cells[i].value"></td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
+          <dl class="record-fields">
+            <template x-for="(f, i) in fields" :key="f.col">
+              <div>
+                <dt x-text="f.name"></dt>
+                <dd x-text="currentRecord.cells[i].value"></dd>
+              </div>
+            </template>
+          </dl>
           <div class="toolbar">
             <a role="button" :href="hashFor({ recordId, isEditing: true })">Edit</a>
             <a :href="googleSheetsUrl(currentRecord)" target="_blank" rel="noopener">Open in Google Sheets</a>

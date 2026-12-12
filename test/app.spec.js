@@ -33,6 +33,10 @@ async function openApp(page, hash = `#/${ID}/0`) {
 
 const listRows = (page) => page.locator('table.striped tbody tr');
 
+/** A field's value on a record's read-only view page. */
+const viewField = (page, name) =>
+  page.locator('.record-fields > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) }).locator('dd');
+
 /** Record ID from the current URL, for a record page. */
 const recordIdFromUrl = (page) => new URL(page.url()).hash.split('/')[3];
 
@@ -114,7 +118,7 @@ test.describe('record IDs', () => {
     expect(page.url()).toBe(permalink);
     await page.getByRole('button', { name: 'Sign in with Google' }).click();
 
-    await expect(page.getByRole('row', { name: 'Email carol@example.com' })).toBeVisible();
+    await expect(viewField(page, 'Email')).toHaveText('carol@example.com');
     await expect(page.getByText('Row 6')).toBeVisible();
   });
 
@@ -160,9 +164,10 @@ test.describe('records', () => {
     await listRows(page).filter({ hasText: 'Alice' }).click();
 
     await expect(page).toHaveURL(new RegExp(`#/${ID}/0/\\d+$`));
-    await expect(page.getByRole('row', { name: 'Name Alice' })).toBeVisible();
-    await expect(page.getByRole('row', { name: 'Email alice@example.com' })).toBeVisible();
+    await expect(viewField(page, 'Name')).toHaveText('Alice');
+    await expect(viewField(page, 'Email')).toHaveText('alice@example.com');
     await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
   });
 
   test('edits a record, writing only the changed cell', async ({ page, sheetsApi }) => {
@@ -179,7 +184,7 @@ test.describe('records', () => {
 
     await expect(page.getByText('Saved.')).toBeVisible();
     await expect(page).not.toHaveURL(/\/edit$/);
-    await expect(page.getByRole('row', { name: 'Email alice@new.example.com' })).toBeVisible();
+    await expect(viewField(page, 'Email')).toHaveText('alice@new.example.com');
 
     expect(sheetsApi.values(ID, 'People')[1]).toEqual(['Alice', 'ignored', 'alice@new.example.com', '5']);
     const [update] = sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/);
@@ -194,7 +199,7 @@ test.describe('records', () => {
     await page.getByLabel('Email').fill('changed@example.com');
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    await expect(page.getByRole('row', { name: 'Email bob@example.com' })).toBeVisible();
+    await expect(viewField(page, 'Email')).toHaveText('bob@example.com');
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByLabel('Email')).toHaveValue('bob@example.com');
     expect(sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/)).toHaveLength(0);
@@ -211,7 +216,7 @@ test.describe('records', () => {
     await page.getByRole('button', { name: 'Create' }).click();
 
     await expect(page.getByText('Record created.')).toBeVisible();
-    await expect(page.getByRole('row', { name: 'Name Dave' })).toBeVisible();
+    await expect(viewField(page, 'Name')).toHaveText('Dave');
 
     const rows = sheetsApi.values(ID, 'People');
     expect(rows[5]).toEqual(['Dave', '', 'dave@example.com', '']); // appended after Carol

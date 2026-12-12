@@ -44,6 +44,7 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
   - ⬜ Fetch each sheet's order, hidden status and type, and skip chart-only sheets (which currently fail to load)
 - ⬜ Permanent per-field identifiers/permalinks (column-level developer metadata)
 - ⬜ Field types/widgets derived from data validation & number formats (dropdowns, checkboxes, dates, …)
+- ⬜ Multi-line text fields: the edit form uses single-line inputs, which drop line breaks, so editing a multi-line value loses them (unedited fields aren't written, so they're unaffected). Use a `<textarea>` for those.
 - ⬜ Customization & configuration stored in spreadsheet-level developer metadata (e.g. which columns show in the list, labels)
 - ⬜ Read-only mode for spreadsheets the user can view but not edit (row IDs are currently assigned on load, which needs edit access)
 - ⬜ Conflict detection when a row changed in Sheets since it was loaded

@@ -4,6 +4,13 @@
 .toolbar { display: flex; gap: var(--pico-spacing); align-items: baseline; flex-wrap: wrap; }
 .toolbar input[type='search'] { flex: 1; min-width: 12rem; }
 .toolbar .delete { margin-left: auto; }
+/* Pico makes form buttons full-width; in a toolbar they sit side by side instead. */
+.toolbar :is(button, [role='button']) { width: auto; }
+
+/* A record's read-only fields: laid out like the edit form's labels and inputs, but as plain text. */
+.record-fields dt { margin-bottom: calc(var(--pico-spacing) * 0.375); color: var(--pico-muted-color); }
+.record-fields dd { margin: 0 0 var(--pico-spacing); white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-fields dd:empty::after { content: '—'; color: var(--pico-muted-color); }
 
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td { background-color: var(--pico-primary-focus); }
