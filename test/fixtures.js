@@ -1,6 +1,6 @@
 // Playwright fixtures that run the real app in a browser with Google faked out at the network level:
 //
-// - The app's own files are served from disk at http://app.test/ (no web server needed), with
+// - The app's own files are served from disk at https://app.test/ (no web server needed), with
 //   test/fakes/config.js standing in for the generated config.js.
 // - Google's client libraries are replaced by test/fakes/{gsi-client,gapi}.js.
 // - The Sheets API (and Drive's file list) is replaced by an in-memory FakeSheetsApi (the
@@ -21,7 +21,7 @@ export const test = base.extend({
   },
 
   page: async ({ page, sheetsApi }, use) => {
-    await page.route('http://app.test/**', (route) => {
+    await page.route('https://app.test/**', (route) => {
       const { pathname } = new URL(route.request().url());
       const path = pathname === '/config.js' ? fake('config.js') : repoRoot + (pathname === '/' ? 'index.html' : pathname.slice(1));
       return existsSync(path) ? route.fulfill({ path }) : route.fulfill({ status: 404 });

@@ -15,13 +15,8 @@
       <nav>
         <ul>
           <li><a href="#" class="contrast"><strong>gsheets-admin</strong></a></li>
-          <template x-if="phase === 'ready'">
-            <li>
-              <a :href="hashFor()" class="secondary" x-text="spreadsheet.properties.title"></a>
-            </li>
-          </template>
         </ul>
-        <ul x-show="phase === 'ready' && spreadsheet.sheets.length > 1">
+        <ul x-show="phase === 'ready' && sheet && spreadsheet.sheets.length > 1">
           <li>
             <select aria-label="Sheet" @change="location.hash = hashFor({ gid: $event.target.value })">
               <template x-for="s in spreadsheet?.sheets ?? []" :key="s.properties.sheetId">
@@ -38,13 +33,15 @@
 
       <article x-show="phase === 'landing'">
         <header><strong>Open a spreadsheet</strong></header>
+        <button @click="chooseSpreadsheet()">Choose from Google Drive</button>
+        <p class="or">or paste its URL:</p>
         <form @submit.prevent="openPastedSpreadsheetUrl($refs.url.value)">
           <fieldset role="group">
             <input x-ref="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" aria-label="Google Sheets URL" />
-            <button type="submit">Open</button>
+            <button type="submit" class="secondary">Open</button>
           </fieldset>
         </form>
-        <small>Paste the URL of the Google Sheet you want to administer. Row 1 of the sheet is treated as field names.</small>
+        <small>Row 1 of each sheet is treated as field names.</small>
         <template x-if="recentSpreadsheets.length">
           <section>
             <hr />
@@ -86,34 +83,151 @@
         <button class="secondary" @click="location.reload()">Reload</button>
       </article>
 
+      <!-- ===== page header: breadcrumbs and title ===== -->
+
+      <template x-if="phase === 'ready'">
+        <div class="page-title">
+          <!-- Hidden on the Sheets page, whose only crumb would repeat its title. -->
+          <nav aria-label="breadcrumb" x-show="breadcrumbs.length > 1">
+            <ul>
+              <template x-for="(c, i) in breadcrumbs" :key="i">
+                <li>
+                  <template x-if="c.href"><a :href="c.href" x-text="c.label"></a></template>
+                  <template x-if="!c.href"><span x-text="c.label"></span></template>
+                </li>
+              </template>
+            </ul>
+          </nav>
+          <h1>
+            <template x-if="sheet && recordId && !currentRecord"><span x-text="pageTitle"></span></template>
+            <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each with a copy button. -->
+            <template x-if="!sheet">
+              <span class="record-ref">
+                <span x-text="spreadsheet.properties.title"></span>
+                <span class="detail">
+                  <a :href="spreadsheetHash()" :title="`#${id}`" x-text="`#${shortSpreadsheetId}`"></a><button
+                    type="button" class="copy" :data-copied="copiedKey === 'spreadsheet-permalink'"
+                    :aria-label="copyLabel('spreadsheet-permalink', 'Copy gsheets-admin link to this spreadsheet')" :title="copyLabel('spreadsheet-permalink', 'Copy gsheets-admin link to this spreadsheet')"
+                    @click="copyToClipboard(absoluteUrl(spreadsheetHash()), 'spreadsheet-permalink')"></button>
+                </span>
+                <span class="detail">
+                  <button
+                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === 'spreadsheet-sheets'"
+                    :aria-label="copyLabel('spreadsheet-sheets', 'Copy Google Sheets link to this spreadsheet')" :title="copyLabel('spreadsheet-sheets', `Copy Google Sheets link to this spreadsheet (${newTabModifier}-click to open it)`)"
+                    @click="copyOrOpen($event, googleSheetsSpreadsheetUrl(), 'spreadsheet-sheets')"><span>Google Sheets</span></button>
+                </span>
+              </span>
+            </template>
+            <!-- A sheet's name, then its ID (linking to this list) and position among the tabs (linking to it in Google Sheets), each with a copy button. -->
+            <template x-if="sheet && !recordId">
+              <span class="record-ref">
+                <span x-text="sheet.title"></span>
+                <span class="detail">
+                  <a :href="hashFor()" x-text="`#${gid}`"></a><button
+                    type="button" class="copy" :data-copied="copiedKey === `sheet-permalink:${gid}`"
+                    :aria-label="copyLabel(`sheet-permalink:${gid}`, 'Copy gsheets-admin link to this sheet')" :title="copyLabel(`sheet-permalink:${gid}`, 'Copy gsheets-admin link to this sheet')"
+                    @click="copyToClipboard(absoluteUrl(hashFor()), `sheet-permalink:${gid}`)"></button>
+                </span>
+                <span class="detail">
+                  <button
+                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === `sheet-sheets:${gid}`"
+                    :aria-label="copyLabel(`sheet-sheets:${gid}`, `Sheet ${sheetNumber(sheet)}: copy Google Sheets link`)" :title="copyLabel(`sheet-sheets:${gid}`, `Copy Google Sheets link to this sheet (${newTabModifier}-click to open it)`)"
+                    @click="copyOrOpen($event, googleSheetsUrl(), `sheet-sheets:${gid}`)"><span x-text="`Sheet ${sheetNumber(sheet)}`"></span></button>
+                </span>
+              </span>
+            </template>
+            <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each with a copy button. -->
+            <template x-if="currentRecord">
+              <span class="record-ref">
+                <template x-if="recordName(currentRecord)"><span class="record-name" x-text="recordName(currentRecord)"></span></template>
+                <span :class="recordName(currentRecord) && 'detail'">
+                  <a :href="hashFor({ recordId })" x-text="`#${recordId}`"></a><button
+                    type="button" class="copy" :data-copied="copiedKey === `permalink:${recordId}`"
+                    :aria-label="copyLabel(`permalink:${recordId}`, 'Copy gsheets-admin link to this record')" :title="copyLabel(`permalink:${recordId}`, 'Copy gsheets-admin link to this record')"
+                    @click.stop="copyToClipboard(absoluteUrl(hashFor({ recordId })), `permalink:${recordId}`)"></button>
+                </span>
+                <span class="detail">
+                  <button
+                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === `sheets:${recordId}`"
+                    :aria-label="copyLabel(`sheets:${recordId}`, `Row ${currentRecord.rowIndex + 1}: copy Google Sheets link`)" :title="copyLabel(`sheets:${recordId}`, `Copy Google Sheets link to this row (${newTabModifier}-click to open it)`)"
+                    @click.stop="copyOrOpen($event, googleSheetsUrl(currentRecord), `sheets:${recordId}`)"><span x-text="`Row ${currentRecord.rowIndex + 1}`"></span></button>
+                </span>
+              </span>
+            </template>
+          </h1>
+        </div>
+      </template>
+
       <p x-show="successMessage" class="notice" x-text="successMessage"></p>
 
-      <!-- ===== list view ===== -->
+      <!-- ===== sheets page: the spreadsheet's sheets ===== -->
 
-      <template x-if="phase === 'ready' && !recordId">
+      <template x-if="phase === 'ready' && !sheet">
         <section>
-          <hgroup>
-            <h2 x-text="sheet.title"></h2>
-            <p>
-              <span x-text="records.length"></span> records ·
-              <a :href="googleSheetsUrl()" target="_blank" rel="noopener">Open in Google Sheets</a>
-            </p>
-          </hgroup>
+          <p class="subtitle" x-text="`${allSheets.length} ${allSheets.length === 1 ? 'sheet' : 'sheets'}`"></p>
+          <div class="overflow-auto">
+            <table class="striped listing">
+              <thead>
+                <tr>
+                  <th class="meta ordinal" aria-label="Sheet number" title="Sheet number in Google Sheets"></th>
+                  <th class="meta">ID</th>
+                  <th>Name</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="s in allSheets" :key="s.sheetId">
+                  <tr class="clickable" @click="location.hash = hashFor({ gid: String(s.sheetId) })">
+                    <td class="meta ordinal" x-text="sheetNumber(s)"></td>
+                    <td class="meta">
+                      <a :href="hashFor({ gid: String(s.sheetId) })" @click.stop x-text="`#${s.sheetId}`"></a><button
+                        type="button" class="copy" :data-copied="copiedKey === `sheet-permalink:${s.sheetId}`"
+                        :aria-label="copyLabel(`sheet-permalink:${s.sheetId}`, 'Copy gsheets-admin link to this sheet')" :title="copyLabel(`sheet-permalink:${s.sheetId}`, 'Copy gsheets-admin link to this sheet')"
+                        @click.stop="copyToClipboard(absoluteUrl(hashFor({ gid: String(s.sheetId) })), `sheet-permalink:${s.sheetId}`)"></button>
+                    </td>
+                    <td x-text="s.title"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- ===== list view: a sheet's records ===== -->
+
+      <template x-if="phase === 'ready' && sheet && !recordId">
+        <section>
+          <p class="subtitle" x-text="recordCountText"></p>
           <div class="toolbar">
             <input type="search" placeholder="Search" aria-label="Search records" x-model="searchQuery" @input="syncSearchQueryToUrl()" />
+            <select aria-label="Title field" title="Which field names each record" :disabled="isSaving" @change="setTitleField($event.target.value)">
+              <option value="" :selected="!titleField">Title: record ID</option>
+              <template x-for="f in fields" :key="f.col">
+                <option :value="f.col" :selected="titleField === f" x-text="`Title: ${f.name}`"></option>
+              </template>
+            </select>
             <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
           </div>
           <div class="overflow-auto">
-            <table class="striped">
+            <table class="striped listing">
               <thead>
                 <tr>
+                  <th class="meta ordinal" aria-label="Row number" title="Row number in Google Sheets"></th>
+                  <th class="meta">ID</th>
                   <template x-for="f in fields" :key="f.col"><th x-text="f.name"></th></template>
                 </tr>
               </thead>
               <tbody>
                 <template x-for="r in matchingRecords" :key="r.id">
                   <tr class="clickable" @click="location.hash = hashFor({ recordId: r.id })">
-                    <template x-for="(c, i) in r.cells" :key="i"><td x-text="c.value"></td></template>
+                    <td class="meta ordinal" x-text="r.rowIndex + 1"></td>
+                    <td class="meta">
+                      <a :href="hashFor({ recordId: r.id })" @click.stop x-text="`#${r.id}`"></a><button
+                        type="button" class="copy" :data-copied="copiedKey === `permalink:${r.id}`"
+                        :aria-label="copyLabel(`permalink:${r.id}`, 'Copy gsheets-admin link to this record')" :title="copyLabel(`permalink:${r.id}`, 'Copy gsheets-admin link to this record')"
+                        @click.stop="copyToClipboard(absoluteUrl(hashFor({ recordId: r.id })), `permalink:${r.id}`)"></button>
+                    </td>
+                    <template x-for="(c, i) in r.cells" :key="i"><td x-text="c.value" :title="c.value"></td></template>
                   </tr>
                 </template>
               </tbody>
@@ -123,65 +237,58 @@
         </section>
       </template>
 
+      <!-- ===== record pages: View / Edit tabs ===== -->
+
+      <template x-if="phase === 'ready' && currentRecord">
+        <nav class="tabs" aria-label="Record">
+          <ul>
+            <li><a :href="hashFor({ recordId })" :aria-current="!isEditing && 'page'">View</a></li>
+            <li><a :href="hashFor({ recordId, isEditing: true })" :aria-current="isEditing && 'page'">Edit</a></li>
+          </ul>
+        </nav>
+      </template>
+
       <!-- ===== record: read-only view ===== -->
 
       <template x-if="phase === 'ready' && currentRecord && !isEditing">
-        <section>
-          <nav aria-label="breadcrumb">
-            <ul>
-              <li><a :href="hashFor()" x-text="sheet.title"></a></li>
-              <li x-text="`Row ${currentRecord.rowIndex + 1}`"></li>
-            </ul>
-          </nav>
-          <dl class="record-fields">
-            <template x-for="(f, i) in fields" :key="f.col">
-              <div>
-                <dt x-text="f.name"></dt>
-                <dd x-text="currentRecord.cells[i].value"></dd>
-              </div>
-            </template>
-          </dl>
-          <div class="toolbar">
-            <a role="button" :href="hashFor({ recordId, isEditing: true })">Edit</a>
-            <a :href="googleSheetsUrl(currentRecord)" target="_blank" rel="noopener">Open in Google Sheets</a>
-          </div>
-        </section>
+        <dl class="fields">
+          <template x-for="(f, i) in fields" :key="f.col">
+            <div>
+              <dt x-text="f.name"></dt>
+              <dd x-text="currentRecord.cells[i].value"></dd>
+            </div>
+          </template>
+        </dl>
       </template>
 
-      <!-- ===== record: edit form (existing or new record) ===== -->
+      <!-- ===== record: edit form (existing or new record), laid out like the view ===== -->
 
       <template x-if="phase === 'ready' && ((currentRecord && isEditing) || isNewRecord)">
-        <section>
-          <nav aria-label="breadcrumb">
-            <ul>
-              <li><a :href="hashFor()" x-text="sheet.title"></a></li>
-              <template x-if="isNewRecord"><li>New record</li></template>
-              <template x-if="!isNewRecord">
-                <li><a :href="hashFor({ recordId })" x-text="`Row ${currentRecord.rowIndex + 1}`"></a></li>
-              </template>
-              <template x-if="!isNewRecord"><li>Edit</li></template>
-            </ul>
-          </nav>
-          <form @submit.prevent="saveRecord()">
+        <form @submit.prevent="saveRecord({ addAnother: $event.submitter?.value === 'add-another' })">
+          <p class="subtitle" x-show="isNewRecord">Adds a row at the end of the sheet.</p>
+          <div class="fields">
             <template x-for="(f, i) in fields" :key="f.col">
-              <label>
-                <span x-text="f.name"></span>
-                <template x-if="currentRecord?.cells[i].formula">
-                  <input :value="draftValues[i]" readonly :aria-describedby="`formula-${i}`" />
-                </template>
-                <template x-if="!currentRecord?.cells[i].formula">
-                  <input x-model="draftValues[i]" />
-                </template>
-                <small x-show="currentRecord?.cells[i].formula" :id="`formula-${i}`">Computed by a formula; edit it in Google Sheets.</small>
-              </label>
+              <div>
+                <label :for="`field-${i}`" x-text="f.name"></label>
+                <div>
+                  <template x-if="currentRecord?.cells[i].formula">
+                    <input :id="`field-${i}`" :value="draftValues[i]" readonly :aria-describedby="`formula-${i}`" />
+                  </template>
+                  <template x-if="!currentRecord?.cells[i].formula">
+                    <input :id="`field-${i}`" x-model="draftValues[i]" />
+                  </template>
+                  <small x-show="currentRecord?.cells[i].formula" :id="`formula-${i}`">Computed by a formula; edit it in Google Sheets.</small>
+                </div>
+              </div>
             </template>
             <div class="toolbar">
               <button type="submit" :disabled="isSaving || (!isNewRecord && !hasUnsavedChanges)" :aria-busy="isSaving" x-text="isNewRecord ? 'Create' : 'Save'"></button>
+              <button type="submit" value="add-another" class="secondary" :disabled="isSaving" x-show="isNewRecord">Create and add another</button>
               <a role="button" class="secondary outline" :href="isNewRecord ? hashFor() : hashFor({ recordId })">Cancel</a>
               <button type="button" class="secondary delete" :disabled="isSaving" @click="deleteRecord()" x-show="!isNewRecord">Delete</button>
             </div>
-          </form>
-        </section>
+          </div>
+        </form>
       </template>
 
       <template x-if="phase === 'ready' && recordId && !currentRecord && !isNewRecord">

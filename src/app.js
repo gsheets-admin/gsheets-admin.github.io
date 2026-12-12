@@ -4,6 +4,7 @@ import * as sheets from './sheets.js';
 
 // All navigation state lives in the URL hash, as a path plus optional query:
 //
+//   #/<id>                           list of the spreadsheet's sheets
 //   #/<id>/<gid>                     list of records in a sheet   (?q=<search> filters it)
 //   #/<id>/<gid>/<recordId>          view a record
 //   #/<id>/<gid>/<recordId>/edit     edit a record
@@ -52,16 +53,25 @@ Alpine.data('app', () => ({
   // ---- data loaded from Google Sheets ----
   loadedSheetKey: null, // `${id}/${gid}` (spreadsheet id / sheet id) of the data currently in `fields`/`records`
   spreadsheet: null,
-  sheet: null, // properties of the selected sheet: { sheetId, title }
+  sheet: null, // properties of the selected sheet: { sheetId, title, index }
   fields: [],
   records: [],
+  settings: { metadataId: null, titleField: null }, // the sheet's settings, stored in its developer metadata
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
   draftValues: [], // form values for the current record, parallel to `fields`
   isSaving: false,
+  copiedKey: null, // briefly identifies the copy button just used, to show it worked
+  isNewTabModifierHeld: false, // Cmd/Ctrl is down, so `copyOrOpen` buttons will open rather than copy
 
   async init() {
+    // Track Cmd/Ctrl, so `copyOrOpen` buttons can show which action a click will do. Pointer moves
+    // catch a key pressed while the page wasn't focused; blur catches one released elsewhere.
+    const trackModifier = (e) => (this.isNewTabModifierHeld = e.metaKey || e.ctrlKey);
+    for (const type of ['keydown', 'keyup', 'pointermove']) window.addEventListener(type, trackModifier);
+    window.addEventListener('blur', () => (this.isNewTabModifierHeld = false));
+
     if (!google.isConfigured()) return (this.phase = 'needs-config');
     window.addEventListener('hashchange', () => this.syncWithUrlHash());
     try {
@@ -112,6 +122,61 @@ Alpine.data('app', () => ({
     location.hash = buildUrlHash({ id, gid });
   },
 
+  // ---- page header ----
+
+  /** Breadcrumbs for the current page within a sheet: `{ label, href }`, the last (current page) without an href. */
+  get breadcrumbs() {
+    const crumbs = [{ label: this.spreadsheet.properties.title, href: this.spreadsheetHash() }];
+    if (this.sheet) crumbs.push({ label: this.sheet.title, href: this.hashFor() });
+    if (this.isNewRecord) crumbs.push({ label: 'New record' });
+    else if (this.currentRecord) {
+      crumbs.push({ label: this.recordTitle(this.currentRecord), href: this.hashFor({ recordId: this.recordId }) });
+      if (this.isEditing) crumbs.push({ label: 'Edit' });
+    }
+    return crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c));
+  },
+
+  get pageTitle() {
+    if (this.isNewRecord) return 'New record';
+    if (this.currentRecord) return this.recordTitle(this.currentRecord);
+    return this.sheet?.title ?? this.spreadsheet.properties.title;
+  },
+
+  /** The spreadsheet's sheets' properties, in tab order: `{ sheetId, title, index }[]`. */
+  get allSheets() {
+    return this.spreadsheet.sheets.map((s) => s.properties);
+  },
+
+  /** A sheet's position (from 1) among the spreadsheet's tabs. */
+  sheetNumber(sheet) {
+    return (sheet.index ?? 0) + 1; // Google may omit a zero index
+  },
+
+  /** The field whose value names each record, if the sheet has one set (see `setTitleField`). */
+  get titleField() {
+    return this.fields.find((f) => f.id && f.id === this.settings.titleField) ?? null;
+  },
+
+  /** A record's name: its title field's value, or '' if there's no title field (or it's empty). */
+  recordName(record) {
+    const titleIndex = this.fields.indexOf(this.titleField);
+    return (titleIndex >= 0 && record.cells[titleIndex].value) || '';
+  },
+
+  /** A record's display title: its name, or its ID (as `#<id>`) if it has none. */
+  recordTitle(record) {
+    return this.recordName(record) || `#${record.id}`;
+  },
+
+  /** Choose the sheet's title field (`col` of a field, or '' for none), saving it in the sheet. */
+  setTitleField(col) {
+    const field = this.fields.find((f) => String(f.col) === col) ?? null;
+    return this.writeAndRefresh(async () => {
+      await sheets.setTitleField(this.id, this.sheet, field, this.settings);
+      return this.hashFor({ searchQuery: this.searchQuery });
+    }, field ? `Records are now titled by ${field.name}.` : 'Records are now titled by their ID.');
+  },
+
   // ---- loading & authorization ----
 
   async loadSelectedSheet() {
@@ -119,14 +184,14 @@ Alpine.data('app', () => ({
     this.phase = 'loading';
     try {
       this.spreadsheet = await sheets.getSpreadsheet(this.id);
-      const allSheets = this.spreadsheet.sheets.map((s) => s.properties);
-      this.sheet = this.gid == null ? allSheets[0] : allSheets.find((s) => String(s.sheetId) === this.gid);
-      if (!this.sheet) throw new Error(`No sheet with gid=${this.gid} in this spreadsheet`);
       if (this.gid == null) {
-        this.gid = String(this.sheet.sheetId);
-        history.replaceState(null, '', this.hashFor({ searchQuery: this.searchQuery }));
+        // The Sheets page: just the spreadsheet's list of sheets.
+        Object.assign(this, { sheet: null, fields: [], records: [] });
+      } else {
+        this.sheet = this.allSheets.find((s) => String(s.sheetId) === this.gid);
+        if (!this.sheet) throw new Error(`No sheet with gid=${this.gid} in this spreadsheet`);
+        await this.fetchRecords();
       }
-      await this.fetchRecords();
       this.loadedSheetKey = `${this.id}/${this.gid}`;
       this.phase = 'ready';
     } catch (e) {
@@ -162,6 +227,18 @@ Alpine.data('app', () => ({
     }
   },
 
+  /** Landing page: pick any spreadsheet in Google's Picker (signing in first if needed) and open it. */
+  async chooseSpreadsheet() {
+    try {
+      if (!google.hasToken()) await google.authorize(); // called before any await, so the popup isn't blocked
+      const id = await google.chooseSpreadsheet();
+      if (id) location.hash = buildUrlHash({ id });
+      else await this.loadRecentSpreadsheets(); // we may have just signed in
+    } catch (e) {
+      this.showError(e);
+    }
+  },
+
   async requestFileAccess() {
     if (await google.pickFile(this.id)) await this.syncWithUrlHash();
   },
@@ -179,6 +256,45 @@ Alpine.data('app', () => ({
     const q = this.searchQuery.trim().toLowerCase();
     if (!q) return this.records;
     return this.records.filter((r) => r.cells.some((c) => c.value.toLowerCase().includes(q)));
+  },
+
+  get recordCountText() {
+    const total = this.records.length;
+    const noun = total === 1 ? 'record' : 'records';
+    const matching = this.matchingRecords.length;
+    return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
+  },
+
+  /** The absolute URL for a page's hash (e.g. a record's), to paste into a chat or a doc. */
+  absoluteUrl(hash) {
+    return new URL(hash, location.href).href;
+  },
+
+  /** A copy button's label: `label`, or "Copied!" just after it was used. */
+  copyLabel(key, label) {
+    return this.copiedKey === key ? 'Copied!' : label;
+  },
+
+  /** The modifier key that opens links in a new tab: Cmd on Apple platforms, Ctrl elsewhere. */
+  newTabModifier: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl',
+
+  /** Copy `url`; or, if Cmd/Ctrl is held (as when clicking a link to open it in a new tab), open it in a new tab. */
+  copyOrOpen(event, url, key) {
+    if (event.metaKey || event.ctrlKey) return void window.open(url, '_blank', 'noopener');
+    return this.copyToClipboard(url, key);
+  },
+
+  /** Copy `text`, then mark the button identified by `key` as copied for a moment. */
+  async copyToClipboard(text, key) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      return console.error(e);
+    }
+    this.copiedKey = key;
+    setTimeout(() => {
+      if (this.copiedKey === key) this.copiedKey = null;
+    }, 2000);
   },
 
   // ---- record pages ----
@@ -202,8 +318,29 @@ Alpine.data('app', () => ({
 
   /** Link to the sheet in Google Sheets' own UI, highlighting the record's row if given. */
   googleSheetsUrl(record) {
-    const base = `https://docs.google.com/spreadsheets/d/${this.id}/edit#gid=${this.gid}`;
+    const base = this.googleSheetsSheetUrl(this.gid);
     return record ? `${base}&range=${record.rowIndex + 1}:${record.rowIndex + 1}` : base;
+  },
+
+  googleSheetsSheetUrl(gid) {
+    return `${this.googleSheetsSpreadsheetUrl()}#gid=${gid}`;
+  },
+
+  googleSheetsSpreadsheetUrl() {
+    return `https://docs.google.com/spreadsheets/d/${this.id}/edit`;
+  },
+
+  /**
+   * The spreadsheet's ID shortened for display, like a short git hash: its first 10 characters (as long as
+   * a typical sheet or record ID; 60 bits of a random ID, so effectively unique) followed by an ellipsis.
+   */
+  get shortSpreadsheetId() {
+    return this.id.length > 10 ? `${this.id.slice(0, 10)}…` : this.id;
+  },
+
+  /** URL hash for the spreadsheet's Sheets page. */
+  spreadsheetHash() {
+    return buildUrlHash({ id: this.id });
   },
 
   /**
@@ -225,13 +362,16 @@ Alpine.data('app', () => ({
     }
   },
 
-  saveRecord() {
+  /** Save the form. For a new record, `addAnother` stays on a blank form afterwards, for entering several in a row. */
+  async saveRecord({ addAnother = false } = {}) {
     const values = this.fields.map((f, i) => ({ col: f.col, value: this.draftValues[i] }));
     if (this.isNewRecord) {
-      return this.writeAndRefresh(async () => {
+      await this.writeAndRefresh(async () => {
         const newRecordId = await sheets.createRecord(this.id, this.sheet, values);
-        return this.hashFor({ recordId: newRecordId });
+        return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
       }, 'Record created.');
+      if (addAnother) this.$nextTick(() => document.querySelector('.fields input:not([readonly])')?.focus());
+      return;
     }
     const changedValues = values.filter((_, i) => this.draftValues[i] !== this.currentRecord.cells[i].value);
     return this.writeAndRefresh(async () => {

@@ -3,7 +3,8 @@
 //
 // It models what the app relies on, not the whole API:
 // - Each row is an object holding its cells and its developer metadata, so inserting/deleting rows
-//   moves metadata along with its row, as in the real API.
+//   moves metadata along with its row, as in the real API. Column and sheet-level metadata are kept
+//   per sheet (the fake can't insert or delete columns).
 // - A spreadsheet is invisible (404, and absent from Drive's file list) until "picked" in the Picker,
 //   as with the `drive.file` scope. The file list puts the most recently picked first.
 // - Requests need the current fake access token, or get a 401.
@@ -54,6 +55,8 @@ export class FakeSheetsApi {
   requests = [];
   /** What the fake Picker does when shown: 'pick' the requested file, or 'cancel'. */
   pickerAction = 'pick';
+  /** The spreadsheet the "user" chooses when the Picker opens without a preselected file. */
+  pickerChoice = null;
 
   #spreadsheets = new Map();
   #nextMetadataId = 1000;
@@ -68,7 +71,13 @@ export class FakeSheetsApi {
       title,
       granted,
       grantedAt: granted ? ++this.#lastGrantedAt : null,
-      sheets: sheets.map((s) => ({ sheetId: s.sheetId, title: s.title, rows: s.rows.map((r) => this.#newRow(r)) })),
+      sheets: sheets.map((s) => ({
+        sheetId: s.sheetId,
+        title: s.title,
+        rows: s.rows.map((r) => this.#newRow(r)),
+        columnMetadata: [], // per column: array of metadata
+        metadata: [], // sheet-level
+      })),
     });
   }
 
@@ -82,6 +91,16 @@ export class FakeSheetsApi {
   /** Developer metadata on each row: an array (per row) of `{ metadataId, metadataKey, visibility }`. */
   rowMetadata(id, sheetTitle) {
     return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows.map((r) => r.metadata);
+  }
+
+  /** Developer metadata on each column (up to the last with any), like `rowMetadata`. */
+  columnMetadata(id, sheetTitle) {
+    return Array.from(this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).columnMetadata, (m) => m ?? []);
+  }
+
+  /** Sheet-level developer metadata: `{ metadataId, metadataKey, metadataValue, visibility }[]`. */
+  sheetMetadata(id, sheetTitle) {
+    return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).metadata;
   }
 
   /** Simulate someone inserting a row in Google Sheets' own UI. */
@@ -106,8 +125,8 @@ export class FakeSheetsApi {
   }
 
   pick(fileIds) {
-    if (this.pickerAction === 'cancel') return { action: 'cancel' };
-    const ids = fileIds.split(',');
+    const ids = fileIds ? fileIds.split(',') : [this.pickerChoice].filter(Boolean);
+    if (this.pickerAction === 'cancel' || !ids.length) return { action: 'cancel' };
     for (const id of ids) {
       const ss = this.#spreadsheets.get(id);
       if (ss) Object.assign(ss, { granted: true, grantedAt: ++this.#lastGrantedAt });
@@ -172,7 +191,7 @@ export class FakeSheetsApi {
     return {
       spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${id}/edit`,
       properties: { title: ss.title },
-      sheets: ss.sheets.map(({ sheetId, title }) => ({ properties: { sheetId, title } })),
+      sheets: ss.sheets.map(({ sheetId, title }, index) => ({ properties: { sheetId, title, index } })),
     };
   }
 
@@ -185,16 +204,20 @@ export class FakeSheetsApi {
       return c.value ? { formattedValue: c.value, userEnteredValue } : { userEnteredValue };
     };
     const gridRowCount = Math.max(sheet.rows.length, 1000); // like a real sheet's mostly-empty grid
+    const gridColumnCount = Math.max(...sheet.rows.map((r) => r.cells.length), sheet.columnMetadata.length, 26);
+    const metadataJson = (metadata) =>
+      metadata?.length ? { developerMetadata: metadata.map(({ metadataId, metadataKey }) => ({ metadataId, metadataKey })) } : {};
     return {
       sheets: [
         {
+          ...(sheet.metadata.length && {
+            developerMetadata: sheet.metadata.map(({ metadataId, metadataKey, metadataValue }) => ({ metadataId, metadataKey, metadataValue })),
+          }),
           data: [
             {
               rowData: sheet.rows.slice(0, lastNonEmpty + 1).map((r) => (r.cells.length ? { values: r.cells.map(cellJson) } : {})),
-              rowMetadata: Array.from({ length: gridRowCount }, (_, i) => {
-                const metadata = sheet.rows[i]?.metadata ?? [];
-                return metadata.length ? { developerMetadata: metadata.map(({ metadataId, metadataKey }) => ({ metadataId, metadataKey })) } : {};
-              }),
+              rowMetadata: Array.from({ length: gridRowCount }, (_, i) => metadataJson(sheet.rows[i]?.metadata)),
+              columnMetadata: Array.from({ length: gridColumnCount }, (_, i) => metadataJson(sheet.columnMetadata[i])),
             },
           ],
         },
@@ -211,18 +234,52 @@ export class FakeSheetsApi {
         const dm = request.createDeveloperMetadata.developerMetadata;
         if (!dm.metadataKey) throw new HttpError(400, 'metadataKey is required');
         if (!['DOCUMENT', 'PROJECT'].includes(dm.visibility)) throw new HttpError(400, 'visibility is required');
-        const { sheetId, dimension, startIndex, endIndex } = dm.location?.dimensionRange ?? {};
-        if (dimension !== 'ROWS' || endIndex !== startIndex + 1) {
-          throw new HttpError(501, 'Fake Sheets API only supports metadata on a single row');
+        const newMetadata = () => ({
+          metadataId: this.#nextMetadataId++,
+          metadataKey: dm.metadataKey,
+          ...(dm.metadataValue != null && { metadataValue: dm.metadataValue }),
+          visibility: dm.visibility,
+        });
+        const reply = (metadata, location) => replies.push({ createDeveloperMetadata: { developerMetadata: { ...metadata, location } } });
+
+        if (dm.location?.sheetId != null) {
+          const sheet = this.#sheetById(ss, dm.location.sheetId);
+          return () => {
+            const metadata = newMetadata();
+            sheet.metadata.push(metadata);
+            reply(metadata, { locationType: 'SHEET', sheetId: sheet.sheetId });
+          };
         }
+        const { sheetId, dimension, startIndex, endIndex } = dm.location?.dimensionRange ?? {};
+        if (endIndex !== startIndex + 1) throw new HttpError(501, 'Fake Sheets API only supports metadata on a single row or column');
         const sheet = this.#sheetById(ss, sheetId);
+        if (dimension === 'COLUMNS') {
+          return () => {
+            const metadata = newMetadata();
+            (sheet.columnMetadata[startIndex] ??= []).push(metadata);
+            reply(metadata, { locationType: 'COLUMN', dimensionRange: { sheetId, dimension, startIndex, endIndex } });
+          };
+        }
+        if (dimension !== 'ROWS') throw new HttpError(400, `Invalid dimension: ${dimension}`);
         return () => {
           while (sheet.rows.length <= startIndex) sheet.rows.push(this.#newRow([]));
-          const metadata = { metadataId: this.#nextMetadataId++, metadataKey: dm.metadataKey, visibility: dm.visibility };
+          const metadata = newMetadata();
           sheet.rows[startIndex].metadata.push(metadata);
-          replies.push({
-            createDeveloperMetadata: { developerMetadata: { ...metadata, location: this.#rowLocation(sheet, startIndex) } },
-          });
+          reply(metadata, this.#rowLocation(sheet, startIndex));
+        };
+      }
+      if (type === 'updateDeveloperMetadata') {
+        const { dataFilters, developerMetadata, fields } = request.updateDeveloperMetadata;
+        if (fields !== 'metadataValue') throw new HttpError(501, 'Fake Sheets API only updates metadataValue');
+        const targets = dataFilters.map(({ developerMetadataLookup }) => {
+          const metadataId = developerMetadataLookup?.metadataId;
+          const found = this.#allMetadata(ss).find((m) => m.metadataId === metadataId);
+          if (!found) throw new HttpError(501, 'Fake Sheets API only looks up existing metadata by metadataId');
+          return found;
+        });
+        return () => {
+          for (const m of targets) m.metadataValue = developerMetadata.metadataValue;
+          replies.push({ updateDeveloperMetadata: { developerMetadata: targets } });
         };
       }
       if (type === 'deleteDimension') {
@@ -280,6 +337,10 @@ export class FakeSheetsApi {
   }
 
   // ---- internals ----
+
+  #allMetadata(ss) {
+    return ss.sheets.flatMap((sheet) => [...sheet.metadata, ...sheet.columnMetadata.flat(), ...sheet.rows.flatMap((r) => r.metadata)]);
+  }
 
   #newRow(values) {
     return { cells: values.map(toCell), metadata: [] };

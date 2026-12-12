@@ -4,15 +4,22 @@
 // - Each record's permanent ID is the `metadataId` of a developer metadata entry attached to its
 //   row. Google moves the metadata along with the row when rows are inserted, deleted, or moved,
 //   so writes look up the row's *current* position from its ID immediately before writing.
+// - Fields get IDs the same way, from column metadata, but only when a setting needs to refer to one
+//   (e.g. the title field).
+// - Per-sheet settings are JSON in one sheet-level metadata entry.
 import { request } from './google.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
-// One metadata entry per record row, and all of them count toward Sheets' per-sheet metadata size
-// limit, so the key is a single character. PROJECT visibility keeps them private to this app's Google
-// Cloud project, so other apps' metadata can't collide with this generic key.
+// One metadata entry per record row (and per field with an ID), and all of them count toward
+// Sheets' per-sheet metadata size limit, so those keys are a single character. PROJECT visibility
+// keeps them private to this app's Google Cloud project, so other apps' metadata can't collide with
+// these generic keys.
 const ROW_KEY = 'r';
+const COLUMN_KEY = 'c';
+const SETTINGS_KEY = 'settings';
 
-/** @typedef {{ col: number, name: string }} Field */
+/** @typedef {{ col: number, name: string, id: string | null }} Field (id: from column metadata, if assigned) */
+/** @typedef {{ metadataId: number | null, titleField: string | null }} SheetSettings (titleField: a field ID) */
 /** @typedef {{ value: string, formula: boolean }} Cell */
 /** @typedef {{ id: string, rowIndex: number, cells: Cell[] }} Record_ (cells are parallel to fields) */
 
@@ -41,13 +48,18 @@ export async function listRecentSpreadsheets() {
 }
 
 export function getSpreadsheet(id) {
-  const fields = 'spreadsheetUrl,properties.title,sheets.properties(sheetId,title)';
+  const fields = 'spreadsheetUrl,properties.title,sheets.properties(sheetId,title,index)';
   return request('GET', `${API}/${id}?fields=${encodeURIComponent(fields)}`);
 }
 
-/** @returns {Promise<{ fields: Field[], records: Record_[] }>} */
+const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m.metadataKey === key);
+
+/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings }>} */
 export async function loadRecords(id, sheet) {
-  const mask = 'sheets.data(rowData.values(formattedValue,userEnteredValue),rowMetadata.developerMetadata(metadataId,metadataKey))';
+  const metadataFields = 'developerMetadata(metadataId,metadataKey)';
+  const mask =
+    'sheets(developerMetadata(metadataId,metadataKey,metadataValue),' +
+    `data(rowData.values(formattedValue,userEnteredValue),rowMetadata.${metadataFields},columnMetadata.${metadataFields}))`;
   const res = await request(
     'GET',
     `${API}/${id}?ranges=${encodeURIComponent(quote(sheet.title))}&fields=${encodeURIComponent(mask)}`,
@@ -55,7 +67,12 @@ export async function loadRecords(id, sheet) {
   const grid = res.sheets[0].data[0];
   const rows = (grid.rowData ?? []).map((r) => r.values ?? []);
 
-  const fields = (rows[0] ?? []).map((c, col) => ({ col, name: c.formattedValue ?? '' })).filter((f) => f.name);
+  const fields = (rows[0] ?? [])
+    .map((c, col) => {
+      const meta = findMetadata(grid.columnMetadata?.[col], COLUMN_KEY);
+      return { col, name: c.formattedValue ?? '', id: meta ? String(meta.metadataId) : null };
+    })
+    .filter((f) => f.name);
 
   const records = [];
   for (let rowIndex = 1; rowIndex < rows.length; rowIndex++) {
@@ -64,32 +81,65 @@ export async function loadRecords(id, sheet) {
       return { value: c.formattedValue ?? '', formula: 'formulaValue' in (c.userEnteredValue ?? {}) };
     });
     if (!cells.some((c) => c.value)) continue;
-    const meta = grid.rowMetadata?.[rowIndex]?.developerMetadata?.find((m) => m.metadataKey === ROW_KEY);
+    const meta = findMetadata(grid.rowMetadata?.[rowIndex], ROW_KEY);
     records.push({ id: meta && String(meta.metadataId), rowIndex, cells });
   }
 
   await assignRowIds(id, sheet.sheetId, records.filter((r) => !r.id));
-  return { fields, records };
+
+  const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
+  const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
+  const settings = { metadataId: settingsMeta?.metadataId ?? null, titleField: storedSettings.titleField ?? null };
+  return { fields, records, settings };
 }
 
-function rowMetadataRequest(sheetId, rowIndex) {
-  return {
-    createDeveloperMetadata: {
-      developerMetadata: {
-        metadataKey: ROW_KEY,
-        visibility: 'PROJECT',
-        location: { dimensionRange: { sheetId, dimension: 'ROWS', startIndex: rowIndex, endIndex: rowIndex + 1 } },
-      },
-    },
-  };
+const batchUpdate = (id, requests) => request('POST', `${API}/${id}:batchUpdate`, { requests });
+
+/** Request to create PROJECT-visible metadata (private to this app's Google Cloud project). */
+function createMetadataRequest(metadataKey, location, metadataValue) {
+  return { createDeveloperMetadata: { developerMetadata: { metadataKey, metadataValue, visibility: 'PROJECT', location } } };
 }
+
+const dimensionLocation = (sheetId, dimension, index) => ({
+  dimensionRange: { sheetId, dimension, startIndex: index, endIndex: index + 1 },
+});
+const rowMetadataRequest = (sheetId, rowIndex) => createMetadataRequest(ROW_KEY, dimensionLocation(sheetId, 'ROWS', rowIndex));
+const createdMetadataId = (reply) => String(reply.createDeveloperMetadata.developerMetadata.metadataId);
 
 async function assignRowIds(id, sheetId, records) {
   if (!records.length) return;
-  const { replies } = await request('POST', `${API}/${id}:batchUpdate`, {
-    requests: records.map((r) => rowMetadataRequest(sheetId, r.rowIndex)),
-  });
-  replies.forEach((reply, i) => (records[i].id = String(reply.createDeveloperMetadata.developerMetadata.metadataId)));
+  const { replies } = await batchUpdate(
+    id,
+    records.map((r) => rowMetadataRequest(sheetId, r.rowIndex)),
+  );
+  replies.forEach((reply, i) => (records[i].id = createdMetadataId(reply)));
+}
+
+/**
+ * Make `field` (or none, if null) the sheet's title field: the field whose value names each record.
+ * Gives the field an ID first if it doesn't have one yet.
+ */
+export async function setTitleField(id, sheet, field, settings) {
+  let titleField = null;
+  if (field) {
+    titleField = field.id;
+    if (!titleField) {
+      const { replies } = await batchUpdate(id, [createMetadataRequest(COLUMN_KEY, dimensionLocation(sheet.sheetId, 'COLUMNS', field.col))]);
+      titleField = createdMetadataId(replies[0]);
+    }
+  }
+  const value = JSON.stringify({ titleField });
+  await batchUpdate(id, [
+    settings.metadataId
+      ? {
+          updateDeveloperMetadata: {
+            dataFilters: [{ developerMetadataLookup: { metadataId: settings.metadataId } }],
+            developerMetadata: { metadataValue: value },
+            fields: 'metadataValue',
+          },
+        }
+      : createMetadataRequest(SETTINGS_KEY, { sheetId: sheet.sheetId }, value),
+  ]);
 }
 
 async function currentRowIndex(id, recordId) {
@@ -118,15 +168,11 @@ export async function createRecord(id, sheet, values /* [{ col, value }] */) {
     { values: [Array.from(row, (v) => v ?? '')] },
   );
   const rowIndex = Number(res.updates.updatedRange.match(/!\$?[A-Z]+\$?(\d+)/)[1]) - 1;
-  const { replies } = await request('POST', `${API}/${id}:batchUpdate`, {
-    requests: [rowMetadataRequest(sheet.sheetId, rowIndex)],
-  });
-  return String(replies[0].createDeveloperMetadata.developerMetadata.metadataId);
+  const { replies } = await batchUpdate(id, [rowMetadataRequest(sheet.sheetId, rowIndex)]);
+  return createdMetadataId(replies[0]);
 }
 
 export async function deleteRecord(id, sheet, recordId) {
   const rowIndex = await currentRowIndex(id, recordId);
-  await request('POST', `${API}/${id}:batchUpdate`, {
-    requests: [{ deleteDimension: { range: { sheetId: sheet.sheetId, dimension: 'ROWS', startIndex: rowIndex, endIndex: rowIndex + 1 } } }],
-  });
+  await batchUpdate(id, [{ deleteDimension: { range: dimensionLocation(sheet.sheetId, 'ROWS', rowIndex).dimensionRange } }]);
 }

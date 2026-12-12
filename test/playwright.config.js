@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     // Not a real host: test/fixtures.js serves the app's files from disk at this origin.
-    baseURL: 'http://app.test/',
+    baseURL: 'https://app.test/',
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
