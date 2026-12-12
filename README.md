@@ -50,6 +50,7 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
 - ⬜ Read-only mode for spreadsheets the user can view but not edit (row IDs are currently assigned on load, which needs edit access)
 - ⬜ Conflict detection when a row changed in Sheets since it was loaded
 - ⬜ Warn before leaving an edit form with unsaved changes
+- ⬜ "Last edited" time on the record view page. Sheets' per-cell edit history has no public API (Drive revisions and Drive Activity are file-level only), so record the time when this app saves a record, in the row's developer metadata, and label it as "last edited in gsheets-admin", since edits made directly in Sheets won't update it. Full coverage would need an Apps Script `onEdit` trigger installed in each spreadsheet.
 - ⬜ Sorting, pagination / large-sheet performance
 - ⬜ Cell notes (field / field-value notes)
 - ⬜ Per-record and per-field comment streams
