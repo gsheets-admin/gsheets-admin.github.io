@@ -1,6 +1,9 @@
 /* Only small layout tweaks on top of Pico CSS; prefer Pico's semantic defaults. */
 [x-cloak] { display: none !important; }
 
+/* Pico scales the root font size up with viewport width (to 131.25% on wide screens); keep it at the browser default. */
+:root { --pico-font-size: 100%; }
+
 .toolbar { display: flex; gap: var(--pico-spacing); align-items: baseline; flex-wrap: wrap; }
 .toolbar input[type='search'] { flex: 1; min-width: 12rem; }
 .toolbar .delete { margin-left: auto; }
