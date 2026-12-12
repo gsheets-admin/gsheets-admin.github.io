@@ -68,13 +68,13 @@ The app is plain static files with no build step ([Alpine.js](https://alpinejs.d
 1. In a Google Cloud project, enable the **Google Sheets API** and **Google Picker API**.
 2. Configure the OAuth consent screen and add the `https://www.googleapis.com/auth/drive.file` scope.
 3. Create an **OAuth client ID** (type "Web application") whose authorized JavaScript origins include where you serve the app (e.g. `http://localhost:8000` and `https://vergenzt.github.io`).
-4. Create an **API key** (restrict it to the Picker API and your HTTP referrers).
+4. Create an **API key** and restrict it to the Picker API. If you also restrict its HTTP referrers, list just the site's *origin*, with no path or wildcard (e.g. `https://vergenzt.github.io`): browsers send only the origin as the referrer for the Picker's cross-site requests, and a restriction with a path, or even `/*`, rejects the key ("The API developer key is invalid").
 
 None of these values are secrets (they're visible to anyone who loads the page), but they're specific to one deployment, so they stay out of the repo.
 
 ### Deploying to GitHub Pages
 
-The [`pages.yml`](.github/workflows/pages.yml) workflow deploys on every push to `main`, generating `config.js` from repository variables.
+The [`ci.yml`](.github/workflows/ci.yml) workflow runs the tests on every push, and if they pass on `main`, deploys to GitHub Pages, generating `config.js` from repository variables.
 
 1. In the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
 2. In **Settings → Secrets and variables → Actions → Variables**, add these repository variables:
@@ -88,3 +88,22 @@ The [`pages.yml`](.github/workflows/pages.yml) workflow deploys on every push to
 1. In Google Cloud, add your local origin (e.g. `http://localhost:8000`) to the OAuth client's **authorized JavaScript origins**, and to the API key's allowed HTTP referrers if you restricted it.
 2. Copy [`config.example.js`](config.example.js) to `config.js` (gitignored) and fill in the values above.
 3. Serve the repo root with any static file server, e.g. `python3 -m http.server 8000`.
+
+### Testing
+
+The tests are [Playwright](https://playwright.dev) browser tests of the real app, with Google faked out at the network level, so they need no Google account or authorization:
+
+- The app's files are served straight from disk (no web server), with a fake `config.js`.
+- Google's sign-in and Picker libraries are replaced by stubs that grant a token / "pick" the file immediately.
+- The Sheets API is replaced by an in-memory fake spreadsheet ([`test/fakes/sheets-api.js`](test/fakes/sheets-api.js)) that tests can seed and inspect.
+
+The fake encodes *our understanding* of the Sheets API, so passing tests don't prove the app works against the real API; that still needs manual testing.
+
+```sh
+cd test
+npm install
+npx playwright install chromium
+npm test
+```
+
+Everything for testing, including `package.json`, lives in [`test/`](test/): the app itself has no build step or npm dependencies. Tests also run in CI on every push, and a failure blocks deployment ([`ci.yml`](.github/workflows/ci.yml)).
