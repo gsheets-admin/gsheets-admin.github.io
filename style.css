@@ -1,0 +1,12 @@
+/* Only small layout tweaks on top of Pico CSS; prefer Pico's semantic defaults. */
+[x-cloak] { display: none !important; }
+
+.toolbar { display: flex; gap: var(--pico-spacing); align-items: baseline; flex-wrap: wrap; }
+.toolbar input[type='search'] { flex: 1; min-width: 12rem; }
+.toolbar .delete { margin-left: auto; }
+
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background-color: var(--pico-primary-focus); }
+
+.notice { color: var(--pico-ins-color); }
+article.error p { color: var(--pico-del-color); }

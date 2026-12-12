@@ -1,0 +1,48 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Assemble site with config.js from repository variables
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_PICKER_API_KEY: ${{ vars.GOOGLE_PICKER_API_KEY }}
+          GOOGLE_APP_ID: ${{ vars.GOOGLE_APP_ID }}
+        run: |
+          mkdir _site
+          cp -r index.html style.css src _site/
+          jq -nr '
+            ["GOOGLE_CLIENT_ID", "GOOGLE_PICKER_API_KEY", "GOOGLE_APP_ID"]
+            | if all(env[.]) then . else error("Missing \(map("$\(.)" | select(env[.] | not)) | join(", "))!") end
+            |
+              "export default \({
+                clientId: env.GOOGLE_CLIENT_ID,
+                apiKey: env.GOOGLE_PICKER_API_KEY,
+                appId: env.GOOGLE_APP_ID,
+              } | @json);"
+          ' > _site/config.js
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+      - id: deployment
+        uses: actions/deploy-pages@v5

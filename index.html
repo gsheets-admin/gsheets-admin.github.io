@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gsheets-admin</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css" />
+    <link rel="stylesheet" href="style.css" />
+    <!-- `defer` and module scripts run in document order, so these load before app.js runs. -->
+    <script src="https://accounts.google.com/gsi/client" defer></script>
+    <script src="https://apis.google.com/js/api.js" defer></script>
+    <script type="module" src="src/app.js"></script>
+  </head>
+  <body x-data="app" x-cloak>
+    <header class="container">
+      <nav>
+        <ul>
+          <li><a href="#" class="contrast"><strong>gsheets-admin</strong></a></li>
+          <template x-if="phase === 'ready'">
+            <li>
+              <a :href="hashFor()" class="secondary" x-text="spreadsheet.properties.title"></a>
+            </li>
+          </template>
+        </ul>
+        <ul x-show="phase === 'ready' && spreadsheet.sheets.length > 1">
+          <li>
+            <select aria-label="Sheet" @change="location.hash = hashFor({ gid: $event.target.value })">
+              <template x-for="s in spreadsheet?.sheets ?? []" :key="s.properties.sheetId">
+                <option :value="s.properties.sheetId" :selected="String(s.properties.sheetId) === gid" x-text="s.properties.title"></option>
+              </template>
+            </select>
+          </li>
+        </ul>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- ===== status screens ===== -->
+
+      <article x-show="phase === 'landing'">
+        <header><strong>Open a spreadsheet</strong></header>
+        <form @submit.prevent="openPastedSpreadsheetUrl($refs.url.value)">
+          <fieldset role="group">
+            <input x-ref="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" aria-label="Google Sheets URL" />
+            <button type="submit">Open</button>
+          </fieldset>
+        </form>
+        <small>Paste the URL of the Google Sheet you want to administer. Row 1 of the sheet is treated as field names.</small>
+      </article>
+
+      <article x-show="phase === 'needs-config'">
+        <header><strong>Not configured</strong></header>
+        This deployment has no Google Cloud project settings (<code>config.js</code>) yet; see the README.
+      </article>
+
+      <article x-show="phase === 'needs-sign-in'">
+        <header><strong>Authorization needed</strong></header>
+        <p>Sign in with Google to let this page access the spreadsheet. The token lives only in this browser tab.</p>
+        <button @click="signIn()">Sign in with Google</button>
+      </article>
+
+      <article x-show="phase === 'needs-file-access'">
+        <header><strong>Grant access to this spreadsheet</strong></header>
+        <p>
+          This app can only open spreadsheets you explicitly select for it. Choose the spreadsheet in the next dialog to
+          continue. (If it doesn't appear, check that your Google account can open it.)
+        </p>
+        <button @click="requestFileAccess()">Select spreadsheet</button>
+      </article>
+
+      <article x-show="phase === 'loading'" aria-busy="true">Loading…</article>
+
+      <article x-show="phase === 'error'" class="error">
+        <header><strong>Something went wrong</strong></header>
+        <p x-text="errorMessage"></p>
+        <button class="secondary" @click="location.reload()">Reload</button>
+      </article>
+
+      <p x-show="successMessage" class="notice" x-text="successMessage"></p>
+
+      <!-- ===== list view ===== -->
+
+      <template x-if="phase === 'ready' && !recordId">
+        <section>
+          <hgroup>
+            <h2 x-text="sheet.title"></h2>
+            <p>
+              <span x-text="records.length"></span> records ·
+              <a :href="googleSheetsUrl()" target="_blank" rel="noopener">Open in Google Sheets</a>
+            </p>
+          </hgroup>
+          <div class="toolbar">
+            <input type="search" placeholder="Search" aria-label="Search records" x-model="searchQuery" @input="syncSearchQueryToUrl()" />
+            <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
+          </div>
+          <div class="overflow-auto">
+            <table class="striped">
+              <thead>
+                <tr>
+                  <template x-for="f in fields" :key="f.col"><th x-text="f.name"></th></template>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="r in matchingRecords" :key="r.id">
+                  <tr class="clickable" @click="location.hash = hashFor({ recordId: r.id })">
+                    <template x-for="(c, i) in r.cells" :key="i"><td x-text="c.value"></td></template>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p x-show="!matchingRecords.length"><em>No records.</em></p>
+        </section>
+      </template>
+
+      <!-- ===== record: read-only view ===== -->
+
+      <template x-if="phase === 'ready' && currentRecord && !isEditing">
+        <section>
+          <nav aria-label="breadcrumb">
+            <ul>
+              <li><a :href="hashFor()" x-text="sheet.title"></a></li>
+              <li x-text="`Row ${currentRecord.rowIndex + 1}`"></li>
+            </ul>
+          </nav>
+          <table>
+            <tbody>
+              <template x-for="(f, i) in fields" :key="f.col">
+                <tr>
+                  <th scope="row" x-text="f.name"></th>
+                  <td x-text="currentRecord.cells[i].value"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <div class="toolbar">
+            <a role="button" :href="hashFor({ recordId, isEditing: true })">Edit</a>
+            <a :href="googleSheetsUrl(currentRecord)" target="_blank" rel="noopener">Open in Google Sheets</a>
+          </div>
+        </section>
+      </template>
+
+      <!-- ===== record: edit form (existing or new record) ===== -->
+
+      <template x-if="phase === 'ready' && ((currentRecord && isEditing) || isNewRecord)">
+        <section>
+          <nav aria-label="breadcrumb">
+            <ul>
+              <li><a :href="hashFor()" x-text="sheet.title"></a></li>
+              <template x-if="isNewRecord"><li>New record</li></template>
+              <template x-if="!isNewRecord">
+                <li><a :href="hashFor({ recordId })" x-text="`Row ${currentRecord.rowIndex + 1}`"></a></li>
+              </template>
+              <template x-if="!isNewRecord"><li>Edit</li></template>
+            </ul>
+          </nav>
+          <form @submit.prevent="saveRecord()">
+            <template x-for="(f, i) in fields" :key="f.col">
+              <label>
+                <span x-text="f.name"></span>
+                <template x-if="currentRecord?.cells[i].formula">
+                  <input :value="draftValues[i]" readonly :aria-describedby="`formula-${i}`" />
+                </template>
+                <template x-if="!currentRecord?.cells[i].formula">
+                  <input x-model="draftValues[i]" />
+                </template>
+                <small x-show="currentRecord?.cells[i].formula" :id="`formula-${i}`">Computed by a formula; edit it in Google Sheets.</small>
+              </label>
+            </template>
+            <div class="toolbar">
+              <button type="submit" :disabled="isSaving || (!isNewRecord && !hasUnsavedChanges)" :aria-busy="isSaving" x-text="isNewRecord ? 'Create' : 'Save'"></button>
+              <a role="button" class="secondary outline" :href="isNewRecord ? hashFor() : hashFor({ recordId })">Cancel</a>
+              <button type="button" class="secondary delete" :disabled="isSaving" @click="deleteRecord()" x-show="!isNewRecord">Delete</button>
+            </div>
+          </form>
+        </section>
+      </template>
+
+      <template x-if="phase === 'ready' && recordId && !currentRecord && !isNewRecord">
+        <article>
+          <header><strong>Record not found</strong></header>
+          It may have been deleted. <a :href="hashFor()">Back to all records</a>
+        </article>
+      </template>
+    </main>
+  </body>
+</html>

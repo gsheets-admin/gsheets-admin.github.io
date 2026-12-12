@@ -4,7 +4,7 @@ Automatic no-backend low-config Google-Sheets-backed [CRUD](https://en.wikipedia
 
 ## AI Disclosure
 
-The idea, overall architecture, and this readme (except where otherwise noted) are all human-produced. The code will likely involve significant AI contributions, but all such contributions will be reviewed & scrutinized by a human.
+The idea, overall architecture, and the first few sections of this readme are all human-produced. (Any markdown prose written by AI will lead with a disclaimer noting as such.) The implementation will likely involve significant AI contributions, but all such contributions will be reviewed & scrutinized by a human.
 
 ## How it works
 
@@ -16,6 +16,75 @@ No data is ever retrieved from or sent anywhere except the Google Sheets API. Cu
 
 ## Usage
 
-1. Visit https://vergenzt.github.io/gsheets-admin#id=<ID>&gid=<SHEET_ID>, where `id` (for the overall spreadsheet) and `gid` (for the specific sheet) come from the URL of the Google Sheet you want to administer.
+1. Visit https://vergenzt.github.io/gsheets-admin#/<ID>/<GID>, where `id` (for the overall spreadsheet) and `gid` (for the specific sheet) come from the URL of the Google Sheet you want to administer.
 2. Follow the prompts to authorize the frontend-only `gsheets-admin` application to access the spreadsheet.
 3. Voilà! You now have a beautiful and customizable [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete) UI automatically derived from the rows and columns in your spreadsheet, allowing you to: list and search records; view/edit/delete individual records on a full page form; manage field or field-value notes via the cell notes feature; and collaborate and communicate in per-record or even per-field comment streams, all backed by real Google Sheets data that you can view or edit in the native Google Sheets UI too.
+
+## Status
+
+> _This section is AI-generated._
+
+✅ = implemented · 🚧 = partial · ⬜ = not yet
+
+- ✅ Open a spreadsheet via a `#/<id>/<gid>` URL (or paste a Google Sheets URL on the landing page)
+- ✅ A URL with just a spreadsheet ID (`#/<id>`) opens its first sheet
+- ✅ OAuth token-model sign-in with the `drive.file` scope, plus a Google Picker step to grant access to the specific spreadsheet
+- ✅ Switch between sheets (tabs) of a spreadsheet
+- ✅ List records (row 1 = field names; every non-empty row below = a record)
+- ✅ Client-side search across all fields, kept in the URL (`?q=…`)
+- ✅ View a record on its own page (`#/<id>/<gid>/<recordId>`)
+- ✅ Edit a record on a full-page form (`…/<recordId>/edit`; only changed cells are written, and input is parsed as if typed into Sheets)
+- ✅ Formula cells shown read-only
+- ✅ Create records (`…/new`; appended to the sheet)
+- ✅ Delete records (deletes the row)
+- ✅ Permanent record permalinks via row-level developer metadata
+- ⬜ Automatic token refresh: access tokens expire after ~1 hour, but once the user has consented, a new one can be requested without a consent prompt as part of a user action (e.g. before the API calls a click triggers). Currently an expired token sends you back to the "Sign in with Google" screen.
+- ⬜ Tab-style sheet switcher, like Google Sheets' own tabs (currently a dropdown in the header)
+  - ⬜ Refactor: load the spreadsheet's metadata only once, separately from each sheet's records, and decide whether data is already loaded by comparing it with the URL (replacing `loadedSheetKey`)
+  - ⬜ Fetch each sheet's order, hidden status and type, and skip chart-only sheets (which currently fail to load)
+- ⬜ Permanent per-field identifiers/permalinks (column-level developer metadata)
+- ⬜ Field types/widgets derived from data validation & number formats (dropdowns, checkboxes, dates, …)
+- ⬜ Customization & configuration stored in spreadsheet-level developer metadata (e.g. which columns show in the list, labels)
+- ⬜ Read-only mode for spreadsheets the user can view but not edit (row IDs are currently assigned on load, which needs edit access)
+- ⬜ Conflict detection when a row changed in Sheets since it was loaded
+- ⬜ Warn before leaving an edit form with unsaved changes
+- ⬜ Sorting, pagination / large-sheet performance
+- ⬜ Cell notes (field / field-value notes)
+- ⬜ Per-record and per-field comment streams
+
+## Known limitations
+
+- Google [caps the total Google Sheets developer metadata size](https://developers.google.com/workspace/sheets/api/guides/metadata#metadata-limits) to 30,000 _characters_ per sheet. Record IDs are generated using a single-character metadata key, so this means each _sheet_ (i.e. each tab within the Google Sheet; there can be multiple) can manage up to 30,000 active rows/records at a time.
+- Permanent record IDs use the [`project` visibility setting](https://developers.google.com/workspace/sheets/api/guides/metadata#:~:text=Project%20versus%20document%20visible%20metadata), so they're specific to the _Google Cloud_ project. This means that permalinks in each deployment will have different record IDs. (They're not expected to interfere with each other though.)
+
+## Development & deployment
+
+> _This section is AI-generated._
+
+The app is plain static files with no build step ([Alpine.js](https://alpinejs.dev) for interactivity and [Pico CSS](https://picocss.com) for components/styling, both loaded from a CDN). The only generated file is `config.js`, which holds the Google Cloud project settings and is not committed.
+
+### Google Cloud setup
+
+1. In a Google Cloud project, enable the **Google Sheets API** and **Google Picker API**.
+2. Configure the OAuth consent screen and add the `https://www.googleapis.com/auth/drive.file` scope.
+3. Create an **OAuth client ID** (type "Web application") whose authorized JavaScript origins include where you serve the app (e.g. `http://localhost:8000` and `https://vergenzt.github.io`).
+4. Create an **API key** (restrict it to the Picker API and your HTTP referrers).
+
+None of these values are secrets (they're visible to anyone who loads the page), but they're specific to one deployment, so they stay out of the repo.
+
+### Deploying to GitHub Pages
+
+The [`pages.yml`](.github/workflows/pages.yml) workflow deploys on every push to `main`, generating `config.js` from repository variables.
+
+1. In the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
+2. In **Settings → Secrets and variables → Actions → Variables**, add these repository variables:
+   - `GOOGLE_APP_ID`: the Cloud project **number**
+   - `GOOGLE_CLIENT_ID`: the OAuth client ID
+   - `GOOGLE_PICKER_API_KEY`: the API key
+3. Push to `main`, or run the workflow manually from the **Actions** tab.
+
+### Local development
+
+1. In Google Cloud, add your local origin (e.g. `http://localhost:8000`) to the OAuth client's **authorized JavaScript origins**, and to the API key's allowed HTTP referrers if you restricted it.
+2. Copy [`config.example.js`](config.example.js) to `config.js` (gitignored) and fill in the values above.
+3. Serve the repo root with any static file server, e.g. `python3 -m http.server 8000`.
