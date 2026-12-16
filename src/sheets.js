@@ -1,6 +1,8 @@
 // Records-and-fields view of a Google Sheet.
 //
-// - Row 1 holds field names; every non-empty row below it is a record.
+// - A header row holds field names; every non-empty row below it is a record. The header row is
+//   usually row 1, but is detected if the sheet has title or blank rows above it. The chosen row is
+//   tagged with metadata (like record rows), so the choice survives rows moving, and can be changed.
 // - Each record's permanent ID is the `metadataId` of a developer metadata entry attached to its
 //   row. Google moves the metadata along with the row when rows are inserted, deleted, or moved,
 //   so writes look up the row's *current* position from its ID immediately before writing.
@@ -15,6 +17,7 @@ const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 // keeps them private to this app's Google Cloud project, so other apps' metadata can't collide with
 // these generic keys.
 const ROW_KEY = 'r';
+const HEADER_KEY = 'h';
 const COLUMN_KEY = 'c';
 const SETTINGS_KEY = 'settings';
 
@@ -52,9 +55,29 @@ export function getSpreadsheet(id) {
   return request('GET', `${API}/${id}?fields=${encodeURIComponent(fields)}`);
 }
 
+const HEADER_SCAN_ROWS = 10;
+
+/**
+ * Index of the header row, for a sheet that doesn't have one chosen yet: of the top few rows, the one
+ * reaching furthest right, i.e. with the rightmost non-empty cell (the first, on a tie). That skips
+ * blank rows and short title rows above the header, and tolerates blank cells inside it. Row 0 if
+ * all are empty.
+ */
+export function detectHeaderRow(rows) {
+  let best = 0;
+  let bestReach = -1;
+  rows.slice(0, HEADER_SCAN_ROWS).forEach((row, i) => {
+    const reach = row.findLastIndex((c) => c.formattedValue);
+    if (reach > bestReach) [best, bestReach] = [i, reach];
+  });
+  return best;
+}
+
 const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m.metadataKey === key);
 
-/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings }>} */
+/** @typedef {{ rowIndex: number, metadataId: string }} HeaderRow */
+
+/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings, headerRow: HeaderRow }>} */
 export async function loadRecords(id, sheet) {
   const metadataFields = 'developerMetadata(metadataId,metadataKey)';
   const mask =
@@ -67,7 +90,13 @@ export async function loadRecords(id, sheet) {
   const grid = res.sheets[0].data[0];
   const rows = (grid.rowData ?? []).map((r) => r.values ?? []);
 
-  const fields = (rows[0] ?? [])
+  // The header row is the one tagged with metadata, or else the detected one (and then it gets tagged).
+  const taggedRow = grid.rowMetadata?.findIndex((m) => findMetadata(m, HEADER_KEY)) ?? -1;
+  const headerRow = {
+    rowIndex: taggedRow >= 0 ? taggedRow : detectHeaderRow(rows),
+    metadataId: taggedRow >= 0 ? String(findMetadata(grid.rowMetadata[taggedRow], HEADER_KEY).metadataId) : null,
+  };
+  const fields = (rows[headerRow.rowIndex] ?? [])
     .map((c, col) => {
       const meta = findMetadata(grid.columnMetadata?.[col], COLUMN_KEY);
       return { col, name: c.formattedValue ?? '', id: meta ? String(meta.metadataId) : null };
@@ -75,7 +104,7 @@ export async function loadRecords(id, sheet) {
     .filter((f) => f.name);
 
   const records = [];
-  for (let rowIndex = 1; rowIndex < rows.length; rowIndex++) {
+  for (let rowIndex = headerRow.rowIndex + 1; rowIndex < rows.length; rowIndex++) {
     const cells = fields.map(({ col }) => {
       const c = rows[rowIndex][col] ?? {};
       return { value: c.formattedValue ?? '', formula: 'formulaValue' in (c.userEnteredValue ?? {}) };
@@ -85,12 +114,12 @@ export async function loadRecords(id, sheet) {
     records.push({ id: meta && String(meta.metadataId), rowIndex, cells });
   }
 
-  await assignRowIds(id, sheet.sheetId, records.filter((r) => !r.id));
+  await assignIds(id, sheet.sheetId, headerRow, records.filter((r) => !r.id));
 
   const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
   const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
   const settings = { metadataId: settingsMeta?.metadataId ?? null, titleField: storedSettings.titleField ?? null };
-  return { fields, records, settings };
+  return { fields, records, settings, headerRow };
 }
 
 const batchUpdate = (id, requests) => request('POST', `${API}/${id}:batchUpdate`, { requests });
@@ -104,15 +133,29 @@ const dimensionLocation = (sheetId, dimension, index) => ({
   dimensionRange: { sheetId, dimension, startIndex: index, endIndex: index + 1 },
 });
 const rowMetadataRequest = (sheetId, rowIndex) => createMetadataRequest(ROW_KEY, dimensionLocation(sheetId, 'ROWS', rowIndex));
+const headerMetadataRequest = (sheetId, rowIndex) => createMetadataRequest(HEADER_KEY, dimensionLocation(sheetId, 'ROWS', rowIndex));
 const createdMetadataId = (reply) => String(reply.createDeveloperMetadata.developerMetadata.metadataId);
 
-async function assignRowIds(id, sheetId, records) {
-  if (!records.length) return;
-  const { replies } = await batchUpdate(
-    id,
-    records.map((r) => rowMetadataRequest(sheetId, r.rowIndex)),
-  );
-  replies.forEach((reply, i) => (records[i].id = createdMetadataId(reply)));
+/** Tag the header row (if it isn't yet) and the given records' rows with metadata, in one request. */
+async function assignIds(id, sheetId, headerRow, records) {
+  const requests = [];
+  if (!headerRow.metadataId) requests.push(headerMetadataRequest(sheetId, headerRow.rowIndex));
+  const tagsHeader = requests.length;
+  requests.push(...records.map((r) => rowMetadataRequest(sheetId, r.rowIndex)));
+  if (!requests.length) return;
+  const { replies } = await batchUpdate(id, requests);
+  if (tagsHeader) headerRow.metadataId = createdMetadataId(replies[0]);
+  records.forEach((r, i) => (r.id = createdMetadataId(replies[tagsHeader + i])));
+}
+
+/** Make the sheet's row at `rowIndex` its header row, replacing the previous one's tag. */
+export async function setHeaderRow(id, sheet, rowIndex, headerRow) {
+  const requests = [];
+  if (headerRow.metadataId) {
+    requests.push({ deleteDeveloperMetadata: { dataFilter: { developerMetadataLookup: { metadataId: Number(headerRow.metadataId) } } } });
+  }
+  requests.push(headerMetadataRequest(sheet.sheetId, rowIndex));
+  await batchUpdate(id, requests);
 }
 
 /**

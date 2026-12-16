@@ -57,6 +57,9 @@ Alpine.data('app', () => ({
   fields: [],
   records: [],
   settings: { metadataId: null, titleField: null }, // the sheet's settings, stored in its developer metadata
+  headerRow: { rowIndex: 0, metadataId: null }, // which row of the sheet holds the field names
+  titleFieldInput: '', // the sheet settings form's title field (a field's `col`, or '' for none)
+  headerRowInput: '', // the sheet settings form's header row number (from 1), while being edited
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
@@ -168,13 +171,31 @@ Alpine.data('app', () => ({
     return this.recordName(record) || `#${record.id}`;
   },
 
-  /** Choose the sheet's title field (`col` of a field, or '' for none), saving it in the sheet. */
-  setTitleField(col) {
-    const field = this.fields.find((f) => String(f.col) === col) ?? null;
+  get hasSettingsChanges() {
+    return this.headerRowInput !== String(this.headerRow.rowIndex + 1) || this.titleFieldInput !== String(this.titleField?.col ?? '');
+  },
+
+  /** Save the sheet settings form: the header row (a row number from 1) and title field, whichever changed. */
+  saveSettings() {
+    const headerRowIndex = Number(this.headerRowInput) - 1;
+    if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0) return;
+    const headerChanged = headerRowIndex !== this.headerRow.rowIndex;
+    const titleChanged = this.titleFieldInput !== String(this.titleField?.col ?? '');
+    const titleField = this.fields.find((f) => String(f.col) === this.titleFieldInput) ?? null;
+    const messages = [];
+    if (headerChanged) messages.push(`Row ${headerRowIndex + 1} is now the header row.`);
+    if (titleChanged) messages.push(titleField ? `Records are now named by ${titleField.name}.` : 'Records are now named by their ID.');
     return this.writeAndRefresh(async () => {
-      await sheets.setTitleField(this.id, this.sheet, field, this.settings);
+      if (headerChanged) await sheets.setHeaderRow(this.id, this.sheet, headerRowIndex, this.headerRow);
+      if (titleChanged) await sheets.setTitleField(this.id, this.sheet, titleField, this.settings);
       return this.hashFor({ searchQuery: this.searchQuery });
-    }, field ? `Records are now titled by ${field.name}.` : 'Records are now titled by their ID.');
+    }, messages.join(' '));
+  },
+
+  /** Anchor the sheet settings popover just below its menu button (the popover itself is shown by the browser). */
+  placeSettingsPopover(button) {
+    const { left, bottom } = button.getBoundingClientRect();
+    Object.assign(document.getElementById('sheet-settings').style, { inset: 'auto', top: `${bottom + 4}px`, left: `${left}px` });
   },
 
   // ---- loading & authorization ----
@@ -215,6 +236,8 @@ Alpine.data('app', () => ({
 
   async fetchRecords() {
     Object.assign(this, await sheets.loadRecords(this.id, this.sheet));
+    this.headerRowInput = String(this.headerRow.rowIndex + 1);
+    this.titleFieldInput = String(this.titleField?.col ?? '');
   },
 
   async signIn() {

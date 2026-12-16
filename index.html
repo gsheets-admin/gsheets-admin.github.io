@@ -134,6 +134,11 @@
                     :aria-label="copyLabel(`sheet-sheets:${gid}`, `Sheet ${sheetNumber(sheet)}: copy Google Sheets link`)" :title="copyLabel(`sheet-sheets:${gid}`, `Copy Google Sheets link to this sheet (${newTabModifier}-click to open it)`)"
                     @click="copyOrOpen($event, googleSheetsUrl(), `sheet-sheets:${gid}`)"><span x-text="`Sheet ${sheetNumber(sheet)}`"></span></button>
                 </span>
+                <span class="detail">
+                  <button
+                    type="button" class="copy kebab" aria-label="Sheet settings" title="Sheet settings" popovertarget="sheet-settings"
+                    @click="placeSettingsPopover($el)"></button>
+                </span>
               </span>
             </template>
             <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each with a copy button. -->
@@ -200,13 +205,33 @@
           <p class="subtitle" x-text="recordCountText"></p>
           <div class="toolbar">
             <input type="search" placeholder="Search" aria-label="Search records" x-model="searchQuery" @input="syncSearchQueryToUrl()" />
-            <select aria-label="Title field" title="Which field names each record" :disabled="isSaving" @change="setTitleField($event.target.value)">
-              <option value="" :selected="!titleField">Title: record ID</option>
-              <template x-for="f in fields" :key="f.col">
-                <option :value="f.col" :selected="titleField === f" x-text="`Title: ${f.name}`"></option>
-              </template>
-            </select>
             <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
+          </div>
+          <div id="sheet-settings" class="sheet-settings" popover role="dialog" aria-label="Sheet settings">
+            <form class="fields" @submit.prevent="saveSettings()">
+              <div>
+                <label for="setting-header-row">Header row</label>
+                <div>
+                  <input id="setting-header-row" type="number" min="1" step="1" required x-model="headerRowInput" :disabled="isSaving" />
+                  <small>The row holding the field names, counted as in Google Sheets.</small>
+                </div>
+              </div>
+              <div>
+                <label for="setting-record-name">Record name</label>
+                <div>
+                  <select id="setting-record-name" x-model="titleFieldInput" :disabled="isSaving">
+                    <option value="">Record ID</option>
+                    <template x-for="f in fields" :key="f.col">
+                      <option :value="String(f.col)" x-text="`[${f.name}]`"></option>
+                    </template>
+                  </select>
+                  <small>Which field names each record.</small>
+                </div>
+              </div>
+              <div class="toolbar">
+                <button type="submit" :disabled="isSaving || !hasSettingsChanges" :aria-busy="isSaving">Save</button>
+              </div>
+            </form>
           </div>
           <div class="overflow-auto">
             <table class="striped listing">

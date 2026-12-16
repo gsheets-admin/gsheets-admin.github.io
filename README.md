@@ -61,7 +61,7 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 - ✅ Record and sheet IDs shown as `#<id>` links to their pages, and row/sheet positions as plain numbers (in a Sheets-style first column in lists); each with a copy button (positions' copy a Google Sheets link)
 - ✅ View a record on its own page (`#/<id>/<gid>/<recordId>`), with breadcrumbs and View / Edit tabs
 - ✅ Edit a record on a full-page form (`…/<recordId>/edit`, laid out like the view page; only changed cells are written, and input is parsed as if typed into Sheets)
-- ✅ Title field: choose which field names each record (default: its ID). Saved in the sheet as sheet-level developer metadata (`settings`, JSON), pointing at the field's column ID
+- ✅ Record name: choose which field names each record (default: its ID). Saved in the sheet as sheet-level developer metadata (`settings`, JSON), pointing at the field's column ID
 - ✅ Formula cells shown read-only
 - ✅ Create records (`…/new`; appended to the sheet), including "Create and add another"
 - ✅ Delete records (deletes the row)

@@ -282,6 +282,20 @@ export class FakeSheetsApi {
           replies.push({ updateDeveloperMetadata: { developerMetadata: targets } });
         };
       }
+      if (type === 'deleteDeveloperMetadata') {
+        const metadataId = request.deleteDeveloperMetadata.dataFilter?.developerMetadataLookup?.metadataId;
+        if (!this.#allMetadata(ss).some((m) => m.metadataId === metadataId)) {
+          throw new HttpError(501, 'Fake Sheets API only deletes existing metadata by metadataId');
+        }
+        return () => {
+          for (const sheet of ss.sheets) {
+            for (const row of sheet.rows) row.metadata = row.metadata.filter((m) => m.metadataId !== metadataId);
+            sheet.metadata = sheet.metadata.filter((m) => m.metadataId !== metadataId);
+            sheet.columnMetadata = sheet.columnMetadata.map((ms) => ms?.filter((m) => m.metadataId !== metadataId));
+          }
+          replies.push({ deleteDeveloperMetadata: { deletedDeveloperMetadata: [] } });
+        };
+      }
       if (type === 'deleteDimension') {
         const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
         if (dimension !== 'ROWS') throw new HttpError(501, 'Fake Sheets API only deletes rows');

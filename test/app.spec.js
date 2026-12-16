@@ -174,12 +174,55 @@ test.describe('record IDs', () => {
     await expect(listRows(page)).toHaveCount(3);
 
     const metadata = sheetsApi.rowMetadata(ID, 'People');
-    expect(metadata.map((m) => m.length)).toEqual([0, 1, 1, 0, 1]); // not on the header or empty row
+    expect(metadata.map((m) => m.length)).toEqual([1, 1, 1, 0, 1]); // the header gets its own tag; the empty row gets none
     expect(metadata[1][0]).toMatchObject({ metadataKey: 'r', visibility: 'PROJECT' });
 
     await page.reload();
     await expect(listRows(page)).toHaveCount(3);
     expect(sheetsApi.requestsMatching('POST', /:batchUpdate$/)).toHaveLength(1);
+  });
+
+  test('detects a header row that is not row 1, skipping title and blank rows above it', async ({ page, sheetsApi }) => {
+    sheetsApi.addSpreadsheet({
+      id: ID,
+      title: 'Report',
+      sheets: [
+        {
+          sheetId: 0,
+          title: 'People',
+          rows: [['Q3 Roster'], [], ['Name', 'Email'], ['Alice', 'alice@example.com'], ['Bob', 'bob@example.com']],
+        },
+      ],
+    });
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(2);
+    await expect(firstCells(page)).toHaveText(['Alice', 'Bob']);
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toBeVisible();
+    expect(sheetsApi.rowMetadata(ID, 'People').map((m) => m.length)).toEqual([0, 0, 1, 1, 1]);
+    expect(sheetsApi.rowMetadata(ID, 'People')[2][0]).toMatchObject({ metadataKey: 'h', visibility: 'PROJECT' });
+  });
+
+  test('lets you choose a different header row in the sheet settings, remembered in the sheet', async ({ page, sheetsApi }) => {
+    sheetsApi.addSpreadsheet({
+      id: ID,
+      title: 'Report',
+      sheets: [{ sheetId: 0, title: 'People', rows: [['Name', 'Email'], ['Group A'], ['Id', 'Phone'], ['Alice', '555-1234']] }],
+    });
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    await page.getByLabel('Header row').fill('3');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Row 3 is now the header row.')).toBeVisible();
+    await expect(listRows(page)).toHaveCount(1);
+    await expect(page.getByRole('columnheader', { name: 'Phone' })).toBeVisible();
+
+    const tags = sheetsApi.rowMetadata(ID, 'People').map((m) => m.filter((x) => x.metadataKey === 'h').length);
+    expect(tags).toEqual([0, 0, 1, 0]); // moved, not duplicated
+
+    await page.reload();
+    await expect(page.getByRole('columnheader', { name: 'Phone' })).toBeVisible();
   });
 
   test("record permalinks keep working when rows move in the sheet", async ({ page, sheetsApi }) => {
@@ -352,8 +395,10 @@ test.describe('records', () => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
 
-    await page.getByRole('combobox', { name: 'Title field' }).selectOption({ label: 'Title: Name' });
-    await expect(page.getByText('Records are now titled by Name.')).toBeVisible();
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    await page.getByRole('combobox', { name: 'Record name' }).selectOption({ label: '[Name]' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Records are now named by Name.')).toBeVisible();
 
     const [[nameColumnId], ...otherColumns] = sheetsApi.columnMetadata(ID, 'People');
     expect(nameColumnId).toMatchObject({ metadataKey: 'c', visibility: 'PROJECT' });
@@ -368,8 +413,10 @@ test.describe('records', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Bob #${recordIdFromUrl(page)} Row 3`);
 
     await page.getByRole('link', { name: 'People' }).click();
-    await page.getByRole('combobox', { name: 'Title field' }).selectOption({ label: 'Title: record ID' });
-    await expect(page.getByText('Records are now titled by their ID.')).toBeVisible();
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    await page.getByRole('combobox', { name: 'Record name' }).selectOption({ label: 'Record ID' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Records are now named by their ID.')).toBeVisible();
     expect(settings()).toEqual([expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) })]); // updated in place
   });
 
