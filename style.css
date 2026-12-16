@@ -134,3 +134,12 @@ article.error p { color: var(--pico-del-color); }
 .sheet-settings .fields > .toolbar { margin-top: 0; }
 .sheet-settings label { display: flex; gap: 0.5rem; align-items: baseline; }
 .sheet-settings input[type='number'] { width: 6rem; }
+
+/* A control with a text action beside it, e.g. an input and its "Re-detect" link. */
+.with-action { display: flex; gap: var(--pico-spacing); align-items: baseline; }
+.with-action input { flex: 1; min-width: 0; }
+button.linklike {
+  width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit;
+  color: var(--pico-primary); text-decoration: underline; cursor: pointer; white-space: nowrap;
+}
+button.linklike:is(:hover, :focus-visible) { color: var(--pico-primary-hover); }

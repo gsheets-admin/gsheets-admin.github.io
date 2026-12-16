@@ -212,7 +212,10 @@
               <div>
                 <label for="setting-header-row">Header row</label>
                 <div>
-                  <input id="setting-header-row" type="number" min="1" step="1" required x-model="headerRowInput" :disabled="isSaving" />
+                  <div class="with-action">
+                    <input id="setting-header-row" type="number" min="1" step="1" required x-model="headerRowInput" :disabled="isSaving" />
+                    <button type="button" class="linklike" :disabled="isSaving" @click="redetectHeaderRow()" title="Detect the header row again, as if none were saved">Re-detect</button>
+                  </div>
                   <small>The row holding the field names, counted as in Google Sheets.</small>
                 </div>
               </div>

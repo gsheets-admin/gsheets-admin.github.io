@@ -64,6 +64,7 @@ Alpine.data('app', () => ({
 
   // ---- user input ----
   draftValues: [], // form values for the current record, parallel to `fields`
+  detectedHeaderRowIndex: 0, // what header row detection picks for the sheet as loaded, ignoring any saved choice
   isSaving: false,
   copiedKey: null, // briefly identifies the copy button just used, to show it worked
   isNewTabModifierHeld: false, // Cmd/Ctrl is down, so `copyOrOpen` buttons will open rather than copy
@@ -169,6 +170,11 @@ Alpine.data('app', () => ({
   /** A record's display title: its name, or its ID (as `#<id>`) if it has none. */
   recordTitle(record) {
     return this.recordName(record) || `#${record.id}`;
+  },
+
+  /** Settings form: set the header row field back to what detection picks (saved only when the form is). */
+  redetectHeaderRow() {
+    this.headerRowInput = String(this.detectedHeaderRowIndex + 1);
   },
 
   get hasSettingsChanges() {

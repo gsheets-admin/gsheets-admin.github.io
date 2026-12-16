@@ -223,6 +223,11 @@ test.describe('record IDs', () => {
 
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Phone' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    await page.getByRole('button', { name: 'Re-detect' }).click(); // ignores the saved choice
+    await expect(page.getByLabel('Header row')).toHaveValue('1');
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   test("record permalinks keep working when rows move in the sheet", async ({ page, sheetsApi }) => {

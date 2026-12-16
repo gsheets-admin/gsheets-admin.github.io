@@ -77,7 +77,7 @@ const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m
 
 /** @typedef {{ rowIndex: number, metadataId: string }} HeaderRow */
 
-/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings, headerRow: HeaderRow }>} */
+/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }>} */
 export async function loadRecords(id, sheet) {
   const metadataFields = 'developerMetadata(metadataId,metadataKey)';
   const mask =
@@ -119,7 +119,7 @@ export async function loadRecords(id, sheet) {
   const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
   const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
   const settings = { metadataId: settingsMeta?.metadataId ?? null, titleField: storedSettings.titleField ?? null };
-  return { fields, records, settings, headerRow };
+  return { fields, records, settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows) };
 }
 
 const batchUpdate = (id, requests) => request('POST', `${API}/${id}:batchUpdate`, { requests });
