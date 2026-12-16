@@ -293,7 +293,7 @@ test.describe('list', () => {
     await page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('link', { name: 'Team Roster' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}`);
-    await expect(page.getByRole('navigation', { name: 'breadcrumb' })).toBeHidden(); // it would only repeat the title
+    await expect(page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('listitem')).toHaveText(['Team Roster']);
     await expect(page.getByText('2 sheets')).toBeVisible();
     await expect(page.locator('table.striped thead th')).toHaveText(['', 'ID', 'Name']); // sheet number, ID, name
     await expect(listRows(page)).toHaveText([/^\s*1\s+#0\s+People\s*$/, /^\s*2\s+#42\s+Bob's Projects\s*$/]);

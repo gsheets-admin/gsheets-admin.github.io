@@ -13,10 +13,15 @@
 
 .or { margin: var(--pico-spacing) 0 calc(var(--pico-spacing) * 0.5); color: var(--pico-muted-color); }
 
-/* ---- page header: breadcrumbs, big title, muted subtitle line ---- */
-.page-title nav[aria-label='breadcrumb'] { padding: 0; }
-/* Line the first breadcrumb's text up with the title (Pico offsets it by the nav and link padding). */
-.page-title nav[aria-label='breadcrumb'] ul { margin-bottom: 0; margin-left: calc((var(--pico-nav-element-spacing-horizontal) + var(--pico-nav-link-spacing-horizontal)) * -1); }
+/* ---- site header: icon, then breadcrumbs (spreadsheet title first, with no separator before it) ---- */
+.site-header { display: flex; align-items: center; gap: var(--pico-nav-element-spacing-horizontal); }
+.site-header .brand { display: flex; }
+.site-header .brand img { height: 1.5rem; width: 1.5rem; max-width: none; }
+.site-header nav[aria-label='breadcrumb'] { padding: 0; }
+.site-header nav[aria-label='breadcrumb'] ul { margin: 0; }
+.site-header .sheet-picker { width: auto; margin: 0 0 0 auto; }
+
+/* ---- page header: big title, muted subtitle line ---- */
 .page-title h1 { margin-bottom: calc(var(--pico-spacing) * 0.25); }
 /*
  * A page title's name followed by faded details (`.record-ref`), each with a copy button: a record's

@@ -12,21 +12,25 @@
     <script type="module" src="src/app.js"></script>
   </head>
   <body x-data="app" x-cloak>
-    <header class="container">
-      <nav>
-        <ul>
-          <li><a href="#" class="contrast"><strong>gsheets-admin</strong></a></li>
-        </ul>
-        <ul x-show="phase === 'ready' && sheet && spreadsheet.sheets.length > 1">
-          <li>
-            <select aria-label="Sheet" @change="location.hash = hashFor({ gid: $event.target.value })">
-              <template x-for="s in spreadsheet?.sheets ?? []" :key="s.properties.sheetId">
-                <option :value="s.properties.sheetId" :selected="String(s.properties.sheetId) === gid" x-text="s.properties.title"></option>
-              </template>
-            </select>
-          </li>
-        </ul>
-      </nav>
+    <header class="container site-header">
+      <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin"><img src="favicon.svg" alt="" width="24" height="24" /></a>
+      <template x-if="phase === 'ready'">
+        <nav aria-label="breadcrumb">
+          <ul>
+            <template x-for="(c, i) in breadcrumbs" :key="i">
+              <li>
+                <template x-if="c.href"><a :href="c.href" x-text="c.label"></a></template>
+                <template x-if="!c.href"><span x-text="c.label"></span></template>
+              </li>
+            </template>
+          </ul>
+        </nav>
+      </template>
+      <select class="sheet-picker" aria-label="Sheet" x-show="phase === 'ready' && sheet && spreadsheet.sheets.length > 1" @change="location.hash = hashFor({ gid: $event.target.value })">
+        <template x-for="s in spreadsheet?.sheets ?? []" :key="s.properties.sheetId">
+          <option :value="s.properties.sheetId" :selected="String(s.properties.sheetId) === gid" x-text="s.properties.title"></option>
+        </template>
+      </select>
     </header>
 
     <main class="container">
@@ -84,21 +88,10 @@
         <button class="secondary" @click="location.reload()">Reload</button>
       </article>
 
-      <!-- ===== page header: breadcrumbs and title ===== -->
+      <!-- ===== page header: title ===== -->
 
       <template x-if="phase === 'ready'">
         <div class="page-title">
-          <!-- Hidden on the Sheets page, whose only crumb would repeat its title. -->
-          <nav aria-label="breadcrumb" x-show="breadcrumbs.length > 1">
-            <ul>
-              <template x-for="(c, i) in breadcrumbs" :key="i">
-                <li>
-                  <template x-if="c.href"><a :href="c.href" x-text="c.label"></a></template>
-                  <template x-if="!c.href"><span x-text="c.label"></span></template>
-                </li>
-              </template>
-            </ul>
-          </nav>
           <h1>
             <template x-if="sheet && recordId && !currentRecord"><span x-text="pageTitle"></span></template>
             <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each with a copy button. -->
