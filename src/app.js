@@ -68,6 +68,11 @@ Alpine.data('app', () => ({
   isSaving: false,
 
   async init() {
+    // Tab title: the open spreadsheet's name, or just the app name when none is open.
+    Alpine.effect(() => {
+      const name = this.id && this.phase === 'ready' ? this.spreadsheet?.properties.title : null;
+      document.title = name ? `${name} - gsheets-admin` : 'gsheets-admin';
+    });
     if (!google.isConfigured()) return (this.phase = 'needs-config');
     window.addEventListener('hashchange', () => this.syncWithUrlHash());
     try {

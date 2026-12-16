@@ -280,6 +280,15 @@ test.describe('list', () => {
     await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveAttribute('target', '_blank');
   });
 
+  test('the tab title names the open spreadsheet, or just the app when none is open', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+    await expect(page).toHaveTitle('Team Roster - gsheets-admin');
+
+    await page.getByRole('link', { name: 'gsheets-admin' }).first().click();
+    await expect(page).toHaveTitle('gsheets-admin');
+  });
+
   test('the spreadsheet breadcrumb leads to the Sheets page, listing its sheets in tab order', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
