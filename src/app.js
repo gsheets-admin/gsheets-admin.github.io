@@ -66,16 +66,8 @@ Alpine.data('app', () => ({
   draftValues: [], // form values for the current record, parallel to `fields`
   detectedHeaderRowIndex: 0, // what header row detection picks for the sheet as loaded, ignoring any saved choice
   isSaving: false,
-  copiedKey: null, // briefly identifies the copy button just used, to show it worked
-  isNewTabModifierHeld: false, // Cmd/Ctrl is down, so `copyOrOpen` buttons will open rather than copy
 
   async init() {
-    // Track Cmd/Ctrl, so `copyOrOpen` buttons can show which action a click will do. Pointer moves
-    // catch a key pressed while the page wasn't focused; blur catches one released elsewhere.
-    const trackModifier = (e) => (this.isNewTabModifierHeld = e.metaKey || e.ctrlKey);
-    for (const type of ['keydown', 'keyup', 'pointermove']) window.addEventListener(type, trackModifier);
-    window.addEventListener('blur', () => (this.isNewTabModifierHeld = false));
-
     if (!google.isConfigured()) return (this.phase = 'needs-config');
     window.addEventListener('hashchange', () => this.syncWithUrlHash());
     try {
@@ -292,38 +284,6 @@ Alpine.data('app', () => ({
     const noun = total === 1 ? 'record' : 'records';
     const matching = this.matchingRecords.length;
     return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
-  },
-
-  /** The absolute URL for a page's hash (e.g. a record's), to paste into a chat or a doc. */
-  absoluteUrl(hash) {
-    return new URL(hash, location.href).href;
-  },
-
-  /** A copy button's label: `label`, or "Copied!" just after it was used. */
-  copyLabel(key, label) {
-    return this.copiedKey === key ? 'Copied!' : label;
-  },
-
-  /** The modifier key that opens links in a new tab: Cmd on Apple platforms, Ctrl elsewhere. */
-  newTabModifier: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl',
-
-  /** Copy `url`; or, if Cmd/Ctrl is held (as when clicking a link to open it in a new tab), open it in a new tab. */
-  copyOrOpen(event, url, key) {
-    if (event.metaKey || event.ctrlKey) return void window.open(url, '_blank', 'noopener');
-    return this.copyToClipboard(url, key);
-  },
-
-  /** Copy `text`, then mark the button identified by `key` as copied for a moment. */
-  async copyToClipboard(text, key) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (e) {
-      return console.error(e);
-    }
-    this.copiedKey = key;
-    setTimeout(() => {
-      if (this.copiedKey === key) this.copiedKey = null;
-    }, 2000);
   },
 
   // ---- record pages ----

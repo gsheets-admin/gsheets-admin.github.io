@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>gsheets-admin</title>
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="images/gsheets-admin.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css" />
     <link rel="stylesheet" href="style.css" />
     <script src="https://accounts.google.com/gsi/client" defer></script>
@@ -13,7 +13,7 @@
   </head>
   <body x-data="app" x-cloak>
     <header class="container site-header">
-      <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin"><img src="favicon.svg" alt="" width="24" height="24" /></a>
+      <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin"><img src="images/gsheets-admin.svg" alt="" width="24" height="24" /></a>
       <template x-if="phase === 'ready'">
         <nav aria-label="breadcrumb">
           <ul>
@@ -94,62 +94,44 @@
         <div class="page-title">
           <h1>
             <template x-if="sheet && recordId && !currentRecord"><span x-text="pageTitle"></span></template>
-            <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each with a copy button. -->
+            <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each a link. -->
             <template x-if="!sheet">
               <span class="record-ref">
                 <span x-text="spreadsheet.properties.title"></span>
                 <span class="detail">
-                  <a :href="spreadsheetHash()" :title="`#${id}`" x-text="`#${shortSpreadsheetId}`"></a><button
-                    type="button" class="copy" :data-copied="copiedKey === 'spreadsheet-permalink'"
-                    :aria-label="copyLabel('spreadsheet-permalink', 'Copy gsheets-admin link to this spreadsheet')" :title="copyLabel('spreadsheet-permalink', 'Copy gsheets-admin link to this spreadsheet')"
-                    @click="copyToClipboard(absoluteUrl(spreadsheetHash()), 'spreadsheet-permalink')"></button>
+                  <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="spreadsheetHash()"><img src="images/gsheets-admin.svg" alt="" /></a>
                 </span>
                 <span class="detail">
-                  <button
-                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === 'spreadsheet-sheets'"
-                    :aria-label="copyLabel('spreadsheet-sheets', 'Copy Google Sheets link to this spreadsheet')" :title="copyLabel('spreadsheet-sheets', `Copy Google Sheets link to this spreadsheet (${newTabModifier}-click to open it)`)"
-                    @click="copyOrOpen($event, googleSheetsSpreadsheetUrl(), 'spreadsheet-sheets')"><span>Google Sheets</span></button>
+                  <a class="ref" :href="googleSheetsSpreadsheetUrl()" aria-label="Google Sheets" target="_blank" rel="noopener" title="Open in Google Sheets"><img src="images/google-sheets.svg" alt="" /></a>
                 </span>
               </span>
             </template>
-            <!-- A sheet's name, then its ID (linking to this list) and position among the tabs (linking to it in Google Sheets), each with a copy button. -->
+            <!-- A sheet's name, then its ID (linking to this list) and position among the tabs (linking to it in Google Sheets), each a link. -->
             <template x-if="sheet && !recordId">
               <span class="record-ref">
                 <span x-text="sheet.title"></span>
                 <span class="detail">
-                  <a :href="hashFor()" x-text="`#${gid}`"></a><button
-                    type="button" class="copy" :data-copied="copiedKey === `sheet-permalink:${gid}`"
-                    :aria-label="copyLabel(`sheet-permalink:${gid}`, 'Copy gsheets-admin link to this sheet')" :title="copyLabel(`sheet-permalink:${gid}`, 'Copy gsheets-admin link to this sheet')"
-                    @click="copyToClipboard(absoluteUrl(hashFor()), `sheet-permalink:${gid}`)"></button>
+                  <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor()"><img src="images/gsheets-admin.svg" alt="" /></a>
+                </span>
+                <span class="detail">
+                  <a class="ref" :href="googleSheetsUrl()" target="_blank" rel="noopener" title="Open in Google Sheets" :aria-label="`Sheet ${sheetNumber(sheet)}`"><img src="images/google-sheets.svg" alt="" /></a>
                 </span>
                 <span class="detail">
                   <button
-                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === `sheet-sheets:${gid}`"
-                    :aria-label="copyLabel(`sheet-sheets:${gid}`, `Sheet ${sheetNumber(sheet)}: copy Google Sheets link`)" :title="copyLabel(`sheet-sheets:${gid}`, `Copy Google Sheets link to this sheet (${newTabModifier}-click to open it)`)"
-                    @click="copyOrOpen($event, googleSheetsUrl(), `sheet-sheets:${gid}`)"><span x-text="`Sheet ${sheetNumber(sheet)}`"></span></button>
-                </span>
-                <span class="detail">
-                  <button
-                    type="button" class="copy kebab" aria-label="Sheet settings" title="Sheet settings" popovertarget="sheet-settings"
+                    type="button" class="kebab" aria-label="Sheet settings" title="Sheet settings" popovertarget="sheet-settings"
                     @click="placeSettingsPopover($el)"></button>
                 </span>
               </span>
             </template>
-            <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each with a copy button. -->
+            <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each a link. -->
             <template x-if="currentRecord">
               <span class="record-ref">
-                <template x-if="recordName(currentRecord)"><span class="record-name" x-text="recordName(currentRecord)"></span></template>
-                <span :class="recordName(currentRecord) && 'detail'">
-                  <a :href="hashFor({ recordId })" x-text="`#${recordId}`"></a><button
-                    type="button" class="copy" :data-copied="copiedKey === `permalink:${recordId}`"
-                    :aria-label="copyLabel(`permalink:${recordId}`, 'Copy gsheets-admin link to this record')" :title="copyLabel(`permalink:${recordId}`, 'Copy gsheets-admin link to this record')"
-                    @click.stop="copyToClipboard(absoluteUrl(hashFor({ recordId })), `permalink:${recordId}`)"></button>
+                <span class="record-name" x-text="recordTitle(currentRecord)"></span>
+                <span class="detail">
+                  <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId })"><img src="images/gsheets-admin.svg" alt="" /></a>
                 </span>
                 <span class="detail">
-                  <button
-                    type="button" class="copy labeled" :data-opens="isNewTabModifierHeld" :data-copied="copiedKey === `sheets:${recordId}`"
-                    :aria-label="copyLabel(`sheets:${recordId}`, `Row ${currentRecord.rowIndex + 1}: copy Google Sheets link`)" :title="copyLabel(`sheets:${recordId}`, `Copy Google Sheets link to this row (${newTabModifier}-click to open it)`)"
-                    @click.stop="copyOrOpen($event, googleSheetsUrl(currentRecord), `sheets:${recordId}`)"><span x-text="`Row ${currentRecord.rowIndex + 1}`"></span></button>
+                  <a class="ref" :href="googleSheetsUrl(currentRecord)" :aria-label="`Row ${currentRecord.rowIndex + 1}`" target="_blank" rel="noopener" title="Open in Google Sheets"><img src="images/google-sheets.svg" alt="" /></a>
                 </span>
               </span>
             </template>
@@ -178,10 +160,7 @@
                   <tr class="clickable" @click="location.hash = hashFor({ gid: String(s.sheetId) })">
                     <td class="meta ordinal" x-text="sheetNumber(s)"></td>
                     <td class="meta">
-                      <a :href="hashFor({ gid: String(s.sheetId) })" @click.stop x-text="`#${s.sheetId}`"></a><button
-                        type="button" class="copy" :data-copied="copiedKey === `sheet-permalink:${s.sheetId}`"
-                        :aria-label="copyLabel(`sheet-permalink:${s.sheetId}`, 'Copy gsheets-admin link to this sheet')" :title="copyLabel(`sheet-permalink:${s.sheetId}`, 'Copy gsheets-admin link to this sheet')"
-                        @click.stop="copyToClipboard(absoluteUrl(hashFor({ gid: String(s.sheetId) })), `sheet-permalink:${s.sheetId}`)"></button>
+                      <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ gid: String(s.sheetId) })" @click.stop><img src="images/gsheets-admin.svg" alt="" /></a>
                     </td>
                     <td x-text="s.title"></td>
                   </tr>
@@ -244,10 +223,7 @@
                   <tr class="clickable" @click="location.hash = hashFor({ recordId: r.id })">
                     <td class="meta ordinal" x-text="r.rowIndex + 1"></td>
                     <td class="meta">
-                      <a :href="hashFor({ recordId: r.id })" @click.stop x-text="`#${r.id}`"></a><button
-                        type="button" class="copy" :data-copied="copiedKey === `permalink:${r.id}`"
-                        :aria-label="copyLabel(`permalink:${r.id}`, 'Copy gsheets-admin link to this record')" :title="copyLabel(`permalink:${r.id}`, 'Copy gsheets-admin link to this record')"
-                        @click.stop="copyToClipboard(absoluteUrl(hashFor({ recordId: r.id })), `permalink:${r.id}`)"></button>
+                      <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId: r.id })" @click.stop><img src="images/gsheets-admin.svg" alt="" /></a>
                     </td>
                     <template x-for="(c, i) in r.cells" :key="i"><td x-text="c.value" :title="c.value"></td></template>
                   </tr>

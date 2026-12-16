@@ -62,14 +62,14 @@ test.describe('startup', () => {
     await openApp(page, `#/${ID}`);
 
     await page.getByRole('button', { name: 'Select spreadsheet' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Team Roster #${ID.slice(0, 10)}… Google Sheets`); // the Sheets page
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster'); // the Sheets page
     await listRows(page).filter({ hasText: 'People' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}/0`);
     await expect(page.locator('table.striped thead th')).toHaveText(['', 'ID', 'Name', 'Email', 'Score']); // row number, ID; blank header skipped
     await expect(listRows(page)).toHaveCount(3); // empty row skipped
     await expect(listRows(page).first().locator('td:not(.meta)')).toHaveText(['Alice', 'alice@example.com', '5']);
-    await expect(listRows(page).first().locator('td.meta')).toHaveText([/^\s*2\s*$/, /^\s*#\d+\s*$/]);
+    await expect(listRows(page).first().locator('td.meta')).toHaveText([/^\s*2\s*$/, /^\s*$/]);
     await expect(page.getByText('3 records')).toBeVisible();
   });
 
@@ -155,7 +155,7 @@ test.describe('landing page', () => {
     await page.getByRole('button', { name: 'Choose from Google Drive' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Team Roster #${ID.slice(0, 10)}… Google Sheets`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster');
   });
 
   test("doesn't list spreadsheets when signed out", async ({ page, sheetsApi }) => {
@@ -234,7 +234,7 @@ test.describe('record IDs', () => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
     await listRows(page).filter({ hasText: 'Carol' }).click();
-    await expect(page.getByText('Row 5')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Row 5' })).toBeVisible();
     const permalink = page.url();
 
     sheetsApi.insertRow(ID, 'People', 1, ['Zed', '', 'zed@example.com', '1']);
@@ -242,7 +242,7 @@ test.describe('record IDs', () => {
     expect(page.url()).toBe(permalink);
 
     await expect(viewField(page, 'Email')).toHaveText('carol@example.com');
-    await expect(page.getByText('Row 6')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Row 6' })).toBeVisible();
   });
 
   test('shows "Record not found" for an unknown record ID', async ({ page, sheetsApi }) => {
@@ -270,23 +270,17 @@ test.describe('list', () => {
     await expect(listRows(page)).toHaveCount(1);
   });
 
-  test('title shows the sheet name, then its ID and position, linked and copyable', async ({ page, context, sheetsApi }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('title shows the sheet name, with permanent and Google Sheets links', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page, `#/${ID}/42`);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText("Bob's Projects #42 Sheet 2");
-    await expect(page.getByRole('link', { name: '#42' })).toHaveAttribute('href', `#/${ID}/42`);
-    await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveCount(0); // positions aren't links
-
-    await page.getByRole('button', { name: 'Copy gsheets-admin link to this sheet' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
-    await page.getByRole('button', { name: 'Sheet 2: copy Google Sheets link' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://docs.google.com/spreadsheets/d/${ID}/edit#gid=42`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("Bob's Projects");
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}/42`);
+    await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${ID}/edit#gid=42`);
+    await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveAttribute('target', '_blank');
   });
 
-  test('the spreadsheet breadcrumb leads to the Sheets page, listing its sheets in tab order', async ({ page, context, sheetsApi }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('the spreadsheet breadcrumb leads to the Sheets page, listing its sheets in tab order', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
 
@@ -296,25 +290,20 @@ test.describe('list', () => {
     await expect(page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('listitem')).toHaveText(['Team Roster']);
     await expect(page.getByText('2 sheets')).toBeVisible();
     await expect(page.locator('table.striped thead th')).toHaveText(['', 'ID', 'Name']); // sheet number, ID, name
-    await expect(listRows(page)).toHaveText([/^\s*1\s+#0\s+People\s*$/, /^\s*2\s+#42\s+Bob's Projects\s*$/]);
+    await expect(listRows(page)).toHaveText([/^\s*1\s+People\s*$/, /^\s*2\s+Bob's Projects\s*$/]);
     await expect(page.getByRole('combobox', { name: 'Sheet' })).toBeHidden(); // no current sheet to switch from
 
-    // Title: the name, its #ID linking here, and a button copying its Google Sheets link.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Team Roster #${ID.slice(0, 10)}… Google Sheets`);
-    const idLink = page.getByRole('link', { name: `#${ID.slice(0, 10)}…` }); // shortened; the full ID is its tooltip
-    await expect(idLink).toHaveAttribute('href', `#/${ID}`);
-    await expect(idLink).toHaveAttribute('title', `#${ID}`);
-    await page.getByRole('button', { name: 'Copy Google Sheets link to this spreadsheet' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://docs.google.com/spreadsheets/d/${ID}/edit`);
-    await page.getByRole('button', { name: 'Copy gsheets-admin link to this spreadsheet' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://app.test/#/${ID}`);
+    // Title: the name, a permanent link here, and a Google Sheets link opening in a new tab.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster');
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}`);
+    const sheetsLink = page.getByRole('link', { name: 'Google Sheets' });
+    await expect(sheetsLink).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${ID}/edit`);
+    await expect(sheetsLink).toHaveAttribute('target', '_blank');
 
     const projectsRow = listRows(page).filter({ hasText: "Bob's Projects" });
-    await projectsRow.getByRole('button', { name: 'Copy gsheets-admin link to this sheet' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://app.test/#/${ID}/42`);
-    await expect(projectsRow.getByRole('cell').first()).toHaveText('2'); // just text: Google Sheets links are copied from page titles
-    await expect(projectsRow.getByRole('cell').first().getByRole('button')).toHaveCount(0);
-
+    await expect(projectsRow.getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}/42`);
+    await expect(projectsRow.getByRole('cell').first()).toHaveText('2'); // just text: Google Sheets links are in page titles
+    await expect(projectsRow.getByRole('button')).toHaveCount(0);
     await projectsRow.getByRole('cell', { name: "Bob's Projects" }).click();
     await expect(page).toHaveURL(`/#/${ID}/42`);
     await expect(firstCells(page)).toHaveText(['Apollo']);
@@ -343,56 +332,34 @@ test.describe('records', () => {
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
     const recordId = recordIdFromUrl(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`#${recordId} Row 2`); // no title field yet
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`#${recordId}`); // no title field yet
     const breadcrumbs = page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('listitem');
     await expect(breadcrumbs).toHaveText(['Team Roster', 'People', `#${recordId}`]);
     await expect(page.getByRole('link', { name: 'View' })).toHaveAttribute('aria-current', 'page');
   });
 
-  test("record page title and row number link to the record and its row, with copy buttons", async ({ page, context, sheetsApi }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test("record page title has a permanent link and a Google Sheets link to its row", async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
     await listRows(page).filter({ hasText: 'Bob' }).click();
     const recordId = recordIdFromUrl(page);
-    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
-    await expect(page.getByRole('link', { name: `#${recordId}`, exact: true })).toHaveAttribute('href', `#/${ID}/0/${recordId}`);
-    await expect(page.getByText('Row 3', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Row 3' })).toHaveCount(0); // positions aren't links
-
-    await page.getByRole('button', { name: 'Copy gsheets-admin link to this record' }).click();
-    await expect(page.getByRole('button', { name: 'Copied!' })).toBeVisible();
-    expect(await clipboard()).toBe(page.url());
-
-    await page.getByText('Row 3', { exact: true }).click(); // the whole "Row 3 <icon>" is the copy button
-    expect(await clipboard()).toMatch(/docs\.google\.com.*range=3:3$/);
+    await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}/0/${recordId}`);
+    await expect(page.getByRole('link', { name: 'Row 3' })).toHaveAttribute('target', '_blank');
   });
 
-  test("a record's row number copies its Google Sheets link, or opens it with Cmd/Ctrl held", async ({ page, context, sheetsApi }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test("a record's row link opens its Google Sheets page in a new tab", async ({ page, context, sheetsApi }) => {
     await context.route('https://docs.google.com/**', (route) => route.fulfill({ body: 'Google Sheets' }));
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
-    await expect(listRows(page).filter({ hasText: 'Bob' }).getByRole('button', { name: /Google Sheets/ })).toHaveCount(0); // not from the list
+    await expect(listRows(page).filter({ hasText: 'Bob' }).getByRole('link', { name: /Google Sheets|Row/ })).toHaveCount(0); // not from the list
     await listRows(page).filter({ hasText: 'Bob' }).click();
     const recordUrl = page.url();
-    const bobRowNumber = page.getByRole('button', { name: 'Row 3: copy Google Sheets link' });
     const sheetsLink = `https://docs.google.com/spreadsheets/d/${ID}/edit#gid=0&range=3:3`;
 
-    await bobRowNumber.click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(sheetsLink);
-    await page.evaluate(() => navigator.clipboard.writeText('unchanged'));
-
-    await page.keyboard.down('ControlOrMeta'); // the icon shows a click will now open the link
-    await expect(bobRowNumber).toHaveAttribute('data-opens');
-    await page.keyboard.up('ControlOrMeta');
-    await expect(bobRowNumber).not.toHaveAttribute('data-opens');
-
     const popup = page.waitForEvent('popup');
-    await bobRowNumber.click({ modifiers: ['ControlOrMeta'] });
+    await page.getByRole('link', { name: 'Row 3' }).click();
     expect((await popup).url()).toBe(sheetsLink);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('unchanged');
     expect(page.url()).toBe(recordUrl); // stayed on the record
   });
 
@@ -415,7 +382,7 @@ test.describe('records', () => {
 
     await page.reload(); // the choice is read back from the sheet
     await listRows(page).filter({ hasText: 'Bob' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Bob #${recordIdFromUrl(page)} Row 3`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bob');
 
     await page.getByRole('link', { name: 'People' }).click();
     await page.getByRole('button', { name: 'Sheet settings' }).click();
@@ -423,21 +390,6 @@ test.describe('records', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Records are now named by their ID.')).toBeVisible();
     expect(settings()).toEqual([expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) })]); // updated in place
-  });
-
-  test('copies a record permalink from the list without opening the record', async ({ page, context, sheetsApi }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    addTestSpreadsheet(sheetsApi);
-    await openApp(page);
-    const bobRow = listRows(page).filter({ hasText: 'Bob' });
-
-    await bobRow.getByRole('button', { name: 'Copy gsheets-admin link to this record' }).click();
-
-    await expect(bobRow.getByRole('button', { name: 'Copied!' })).toBeVisible();
-    await expect(page).toHaveURL(`/#/${ID}/0`); // still on the list
-    const permalink = await page.evaluate(() => navigator.clipboard.readText());
-    await page.goto(permalink);
-    await expect(viewField(page, 'Email')).toHaveText('bob@example.com');
   });
 
   test('edits a record, writing only the changed cell', async ({ page, sheetsApi }) => {

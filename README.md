@@ -58,7 +58,7 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 - ✅ Recent spreadsheets on the landing page when signed in (the `drive.file` scope means Drive lists only files picked for this app)
 - ✅ List records (row 1 = field names; every non-empty row below = a record)
 - ✅ Client-side search across all fields, kept in the URL (`?q=…`), with a record count
-- ✅ Record and sheet IDs shown as `#<id>` links to their pages, and row/sheet positions as plain numbers (in a Sheets-style first column in lists); each with a copy button (positions' copy a Google Sheets link)
+- ✅ Record and sheet IDs shown as `#<id>` links to their pages, and row/sheet positions as plain numbers (in a Sheets-style first column in lists); each shown as an icon link (gsheets-admin's for pages here, Google Sheets' — opening in a new tab — for rows, sheets and spreadsheets)
 - ✅ View a record on its own page (`#/<id>/<gid>/<recordId>`), with breadcrumbs and View / Edit tabs
 - ✅ Edit a record on a full-page form (`…/<recordId>/edit`, laid out like the view page; only changed cells are written, and input is parsed as if typed into Sheets)
 - ✅ Record name: choose which field names each record (default: its ID). Saved in the sheet as sheet-level developer metadata (`settings`, JSON), pointing at the field's column ID
