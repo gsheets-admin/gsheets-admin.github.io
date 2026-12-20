@@ -58,13 +58,9 @@ jobs:
           cp -r index.html style.css src _site/
           jq -nr '
             ["GOOGLE_CLIENT_ID", "GOOGLE_PICKER_API_KEY", "GOOGLE_APP_ID"]
-            | if all(env[.]) then . else error("Missing \(map("$\(.)" | select(env[.] | not)) | join(", "))!") end
-            |
-              "export default \({
-                clientId: env.GOOGLE_CLIENT_ID,
-                apiKey: env.GOOGLE_PICKER_API_KEY,
-                appId: env.GOOGLE_APP_ID,
-              } | @json);"
+            | if all(env[.]) then . else error("Missing \(map(select(env[.] | not) | "$\(.)") | join(", "))!") end
+            | map({key: ., value: env[.]}) | from_entries
+            | "export default \(.);"
           ' > _site/config.js
 
       - uses: actions/configure-pages@v6

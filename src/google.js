@@ -49,7 +49,7 @@ export const clearToken = () => setToken(null);
  */
 export function authorize() {
   return new Promise((resolve, reject) => {
-    tokenClient ??= window.google.accounts.oauth2.initTokenClient({ client_id: config.clientId, scope: SCOPE });
+    tokenClient ??= window.google.accounts.oauth2.initTokenClient({ client_id: config.GOOGLE_CLIENT_ID, scope: SCOPE });
     tokenClient.callback = (resp) => {
       if (resp.error) return reject(new Error(resp.error_description || resp.error));
       setToken({ value: resp.access_token, expiresAt: Date.now() + (resp.expires_in - 60) * 1000 });
@@ -81,8 +81,8 @@ function showSpreadsheetPicker(customizeView) {
   return new Promise((resolve) => {
     const view = customizeView(new picker.DocsView(picker.ViewId.SPREADSHEETS).setMode(picker.DocsViewMode.LIST));
     new picker.PickerBuilder()
-      .setAppId(config.appId)
-      .setDeveloperKey(config.apiKey)
+      .setAppId(config.GOOGLE_APP_ID)
+      .setDeveloperKey(config.GOOGLE_PICKER_API_KEY)
       .setOAuthToken(token.value)
       .addView(view)
       .setCallback((data) => {
