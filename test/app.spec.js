@@ -32,8 +32,8 @@ async function openApp(page, hash = `#/${ID}/0`) {
 }
 
 const listRows = (page) => page.locator('table.striped tbody tr');
-/** The first field cell of each list row (after the row number and ID columns). */
-const firstCells = (page) => listRows(page).locator('td:nth-of-type(3)');
+/** The first field cell of each list row (after the row number column). */
+const firstCells = (page) => listRows(page).locator('td:nth-of-type(2)');
 
 /** A field's value on a record's read-only view page. */
 const viewField = (page, name) =>
@@ -66,10 +66,14 @@ test.describe('startup', () => {
     await listRows(page).filter({ hasText: 'People' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}/0`);
-    await expect(page.locator('table.striped thead th')).toHaveText(['', 'ID', 'Name', 'Email', 'Score']); // row number, ID; blank header skipped
+    await expect(page.locator('table.striped thead th')).toHaveText(['', 'Name', 'Email', 'Score']); // row number; blank header skipped
     await expect(listRows(page)).toHaveCount(3); // empty row skipped
     await expect(listRows(page).first().locator('td:not(.meta)')).toHaveText(['Alice', 'alice@example.com', '5']);
-    await expect(listRows(page).first().locator('td.meta')).toHaveText([/^\s*2\s*$/, /^\s*$/]);
+    await expect(listRows(page).first().locator('td.meta')).toHaveText(['2']);
+    // Every cell links to the record, so the whole row can be opened in a new tab or have its link copied.
+    const aliceLinks = listRows(page).first().getByRole('link');
+    await expect(aliceLinks).toHaveCount(4);
+    for (const link of await aliceLinks.all()) await expect(link).toHaveAttribute('href', /^#\/.+\/0\/.+/);
     await expect(page.getByText('3 records')).toBeVisible();
   });
 
@@ -298,7 +302,7 @@ test.describe('list', () => {
     await expect(page).toHaveURL(`/#/${ID}`);
     await expect(page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('listitem')).toHaveText(['Team Roster']);
     await expect(page.getByText('2 sheets')).toBeVisible();
-    await expect(page.locator('table.striped thead th')).toHaveText(['', 'ID', 'Name']); // sheet number, ID, name
+    await expect(page.locator('table.striped thead th')).toHaveText(['', 'Name']); // sheet number, name
     await expect(listRows(page)).toHaveText([/^\s*1\s+People\s*$/, /^\s*2\s+Bob's Projects\s*$/]);
     await expect(page.getByRole('combobox', { name: 'Sheet' })).toBeHidden(); // no current sheet to switch from
 
@@ -310,8 +314,9 @@ test.describe('list', () => {
     await expect(sheetsLink).toHaveAttribute('target', '_blank');
 
     const projectsRow = listRows(page).filter({ hasText: "Bob's Projects" });
-    await expect(projectsRow.getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}/42`);
-    await expect(projectsRow.getByRole('cell').first()).toHaveText('2'); // just text: Google Sheets links are in page titles
+    await expect(projectsRow.getByRole('link')).toHaveCount(2); // every cell links to the sheet
+    for (const link of await projectsRow.getByRole('link').all()) await expect(link).toHaveAttribute('href', `#/${ID}/42`);
+    await expect(projectsRow.getByRole('cell').first()).toHaveText('2'); // Google Sheets links are in page titles
     await expect(projectsRow.getByRole('button')).toHaveCount(0);
     await projectsRow.getByRole('cell', { name: "Bob's Projects" }).click();
     await expect(page).toHaveURL(`/#/${ID}/42`);

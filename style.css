@@ -87,15 +87,15 @@ nav.tabs a[aria-current='page'] { color: var(--pico-primary); border-bottom-colo
 }
 
 /* ---- list table ---- */
-table.listing td:not(.meta) { max-width: 20rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* Listings' ID and Row/Sheet columns: diminished, ahead of the actual content. */
+table.listing td:not(.meta) { max-width: 20rem; }
+/* Listings' Row/Sheet number column: diminished, ahead of the actual content. */
 table.listing .meta { width: 1%; font-size: 0.875em; color: var(--pico-muted-color); white-space: nowrap; } /* width: shrink to fit */
 /*
  * The row/sheet number column, reminiscent of Google Sheets' row headers: shaded, centered, with a
  * divider. (Selectors are long enough to outrank Pico's striped-row backgrounds.)
  */
 table.listing.striped :is(thead th, tbody tr:nth-child(n) td).ordinal {
-  padding-inline: 0.75rem; text-align: center;
+  text-align: center;
   border-right: var(--pico-border-width) solid var(--pico-muted-border-color);
   background-color: color-mix(in srgb, var(--pico-muted-border-color) 40%, var(--pico-background-color));
 }
@@ -104,9 +104,19 @@ table.listing th.ordinal::before {
   content: ''; display: inline-block; width: 1rem; height: 1rem; vertical-align: middle; background-color: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12h11'/%3E%3Cpath d='M10 18h11'/%3E%3Cpath d='M10 6h11'/%3E%3Cpath d='M4 10h2'/%3E%3Cpath d='M4 6h1v4'/%3E%3Cpath d='M6 18H4c0-1 2-2 2-3s-1-1.5-2-1'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-table.listing td:empty::after { content: '—'; color: var(--pico-muted-color); }
-tr.clickable { cursor: pointer; }
-tr.clickable:hover td { background-color: color-mix(in srgb, var(--pico-primary) 8%, transparent); }
+/*
+ * Each row links to its page: every cell's content is a link to it, filling the cell (the cell's
+ * padding moves onto the link), so the whole row can be clicked, middle-clicked, or right-clicked to
+ * copy or open in a new tab. Only the first content cell's link is a tab stop.
+ */
+table.listing tr.linked td { padding: 0; }
+table.listing tr.linked td a {
+  display: block; padding: calc(var(--pico-spacing) / 2) var(--pico-spacing);
+  color: inherit; text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+table.listing :is(th.ordinal, tr.linked td.ordinal a) { padding-inline: 0.75rem; }
+table.listing tr.linked td a:empty::after { content: '—'; color: var(--pico-muted-color); }
+table.listing tr.linked:hover td { background-color: color-mix(in srgb, var(--pico-primary) 8%, transparent); }
 
 .notice { color: var(--pico-ins-color); }
 article.error p { color: var(--pico-del-color); }

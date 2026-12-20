@@ -151,18 +151,14 @@
               <thead>
                 <tr>
                   <th class="meta ordinal" aria-label="Sheet number" title="Sheet number in Google Sheets"></th>
-                  <th class="meta">ID</th>
                   <th>Name</th>
                 </tr>
               </thead>
               <tbody>
                 <template x-for="s in loadedSheet.allSheets" :key="s.sheetId">
-                  <tr class="clickable" @click="location.hash = hashFor({ gid: String(s.sheetId) })">
-                    <td class="meta ordinal" x-text="loadedSheet.sheetNumber(s)"></td>
-                    <td class="meta">
-                      <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ gid: String(s.sheetId) })" @click.stop><img src="images/gsheets-admin.svg" alt="" /></a>
-                    </td>
-                    <td x-text="s.title"></td>
+                  <tr class="linked">
+                    <td class="meta ordinal"><a :href="hashFor({ gid: String(s.sheetId) })" tabindex="-1" x-text="loadedSheet.sheetNumber(s)"></a></td>
+                    <td><a :href="hashFor({ gid: String(s.sheetId) })" x-text="s.title"></a></td>
                   </tr>
                 </template>
               </tbody>
@@ -214,18 +210,14 @@
               <thead>
                 <tr>
                   <th class="meta ordinal" aria-label="Row number" title="Row number in Google Sheets"></th>
-                  <th class="meta">ID</th>
                   <template x-for="f in loadedSheet.fields" :key="f.col"><th x-text="f.name"></th></template>
                 </tr>
               </thead>
               <tbody>
                 <template x-for="r in matchingRecords" :key="r.id">
-                  <tr class="clickable" @click="location.hash = hashFor({ recordId: r.id })">
-                    <td class="meta ordinal" x-text="r.rowIndex + 1"></td>
-                    <td class="meta">
-                      <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId: r.id })" @click.stop><img src="images/gsheets-admin.svg" alt="" /></a>
-                    </td>
-                    <template x-for="(c, i) in r.cells" :key="i"><td x-text="c.value" :title="c.value"></td></template>
+                  <tr class="linked">
+                    <td class="meta ordinal"><a :href="hashFor({ recordId: r.id })" tabindex="-1" x-text="r.rowIndex + 1"></a></td>
+                    <template x-for="(c, i) in r.cells" :key="i"><td><a :href="hashFor({ recordId: r.id })" :tabindex="i === 0 ? null : -1" x-text="c.value" :title="c.value"></a></td></template>
                   </tr>
                 </template>
               </tbody>
