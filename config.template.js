@@ -6,9 +6,9 @@
 // authorized origins / HTTP referrers in the Google Cloud console.
 export default {
   // OAuth 2.0 Client ID (type "Web application")
-  clientId: 'TODO.apps.googleusercontent.com',
+  clientId: 'EXAMPLE.apps.googleusercontent.com',
   // API key (used only by the Google Picker)
-  apiKey: 'TODO',
+  apiKey: 'EXAMPLE',
   // Cloud project *number* (required by the Picker to grant `drive.file` access to a file)
-  appId: 'TODO',
+  appId: 'EXAMPLE',
 };

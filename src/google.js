@@ -1,7 +1,7 @@
 // Thin wrapper around Google Identity Services (OAuth token model), the Google Picker, and
 // authenticated `fetch` calls to Google APIs.
 
-// `config.js` is generated at deploy time (or copied from config.example.js for local development),
+// `config.js` is generated at deploy time (or copied from config.template.js for local development),
 // so it may be missing; the app then shows a "not configured" message instead of failing to load.
 const config = await import('../config.js').then((m) => m.default, () => null);
 
@@ -27,7 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-export const isConfigured = () => config !== null && !Object.values(config).some((v) => !v || v.includes('TODO'));
+export const isConfigured = () => config !== null && !Object.values(config).some((v) => !v || v.includes('EXAMPLE'));
 
 /**
  * Finish loading Google's client libraries (loaded by <script> tags in index.html). Must complete

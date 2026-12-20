@@ -111,7 +111,7 @@ The [`ci.yml`](.github/workflows/ci.yml) workflow runs the tests on every push, 
 ### Local development
 
 1. In Google Cloud, add your local origin (e.g. `http://localhost:8000`) to the OAuth client's **authorized JavaScript origins**.
-2. Copy [`config.example.js`](config.example.js) to `config.js` (gitignored) and fill in the values above.
+2. Copy [`config.template.js`](config.template.js) to `config.js` (gitignored) and fill in the values above.
 3. Serve the repo root with any static file server, e.g. `python3 -m http.server 8000`.
 
 ### Testing
