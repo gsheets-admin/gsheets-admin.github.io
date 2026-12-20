@@ -26,9 +26,9 @@
           </ul>
         </nav>
       </template>
-      <select class="sheet-picker" aria-label="Sheet" x-show="phase === 'ready' && sheet && spreadsheet.sheets.length > 1" @change="location.hash = hashFor({ gid: $event.target.value })">
-        <template x-for="s in spreadsheet?.sheets ?? []" :key="s.properties.sheetId">
-          <option :value="s.properties.sheetId" :selected="String(s.properties.sheetId) === gid" x-text="s.properties.title"></option>
+      <select class="sheet-picker" aria-label="Sheet" x-show="phase === 'ready' && loadedSheet?.sheet && loadedSheet.allSheets.length > 1" @change="location.hash = hashFor({ gid: $event.target.value })">
+        <template x-for="s in loadedSheet?.allSheets ?? []" :key="s.sheetId">
+          <option :value="s.sheetId" :selected="String(s.sheetId) === navState.gid" x-text="s.title"></option>
         </template>
       </select>
     </header>
@@ -93,11 +93,11 @@
       <template x-if="phase === 'ready'">
         <div class="page-title">
           <h1>
-            <template x-if="sheet && recordId && !currentRecord"><span x-text="pageTitle"></span></template>
+            <template x-if="loadedSheet.sheet && navState.recordId && !currentRecord"><span x-text="pageTitle"></span></template>
             <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each a link. -->
-            <template x-if="!sheet">
+            <template x-if="!loadedSheet.sheet">
               <span class="record-ref">
-                <span x-text="spreadsheet.properties.title"></span>
+                <span x-text="loadedSheet.title"></span>
                 <span class="detail">
                   <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="spreadsheetHash()"><img src="images/gsheets-admin.svg" alt="" /></a>
                 </span>
@@ -107,14 +107,14 @@
               </span>
             </template>
             <!-- A sheet's name, then its ID (linking to this list) and position among the tabs (linking to it in Google Sheets), each a link. -->
-            <template x-if="sheet && !recordId">
+            <template x-if="loadedSheet.sheet && !navState.recordId">
               <span class="record-ref">
-                <span x-text="sheet.title"></span>
+                <span x-text="loadedSheet.sheet.title"></span>
                 <span class="detail">
                   <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor()"><img src="images/gsheets-admin.svg" alt="" /></a>
                 </span>
                 <span class="detail">
-                  <a class="ref" :href="googleSheetsUrl()" target="_blank" rel="noopener" title="Open in Google Sheets" :aria-label="`Sheet ${sheetNumber(sheet)}`"><img src="images/google-sheets.svg" alt="" /></a>
+                  <a class="ref" :href="googleSheetsUrl()" target="_blank" rel="noopener" title="Open in Google Sheets" :aria-label="`Sheet ${loadedSheet.sheetNumber(loadedSheet.sheet)}`"><img src="images/google-sheets.svg" alt="" /></a>
                 </span>
                 <span class="detail">
                   <button
@@ -126,9 +126,9 @@
             <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each a link. -->
             <template x-if="currentRecord">
               <span class="record-ref">
-                <span class="record-name" x-text="recordTitle(currentRecord)"></span>
+                <span class="record-name" x-text="loadedSheet.recordTitle(currentRecord)"></span>
                 <span class="detail">
-                  <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId })"><img src="images/gsheets-admin.svg" alt="" /></a>
+                  <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId: navState.recordId })"><img src="images/gsheets-admin.svg" alt="" /></a>
                 </span>
                 <span class="detail">
                   <a class="ref" :href="googleSheetsUrl(currentRecord)" :aria-label="`Row ${currentRecord.rowIndex + 1}`" target="_blank" rel="noopener" title="Open in Google Sheets"><img src="images/google-sheets.svg" alt="" /></a>
@@ -143,9 +143,9 @@
 
       <!-- ===== sheets page: the spreadsheet's sheets ===== -->
 
-      <template x-if="phase === 'ready' && !sheet">
+      <template x-if="phase === 'ready' && !loadedSheet.sheet">
         <section>
-          <p class="subtitle" x-text="`${allSheets.length} ${allSheets.length === 1 ? 'sheet' : 'sheets'}`"></p>
+          <p class="subtitle" x-text="`${loadedSheet.allSheets.length} ${loadedSheet.allSheets.length === 1 ? 'sheet' : 'sheets'}`"></p>
           <div class="overflow-auto">
             <table class="striped listing">
               <thead>
@@ -156,9 +156,9 @@
                 </tr>
               </thead>
               <tbody>
-                <template x-for="s in allSheets" :key="s.sheetId">
+                <template x-for="s in loadedSheet.allSheets" :key="s.sheetId">
                   <tr class="clickable" @click="location.hash = hashFor({ gid: String(s.sheetId) })">
-                    <td class="meta ordinal" x-text="sheetNumber(s)"></td>
+                    <td class="meta ordinal" x-text="loadedSheet.sheetNumber(s)"></td>
                     <td class="meta">
                       <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ gid: String(s.sheetId) })" @click.stop><img src="images/gsheets-admin.svg" alt="" /></a>
                     </td>
@@ -173,11 +173,11 @@
 
       <!-- ===== list view: a sheet's records ===== -->
 
-      <template x-if="phase === 'ready' && sheet && !recordId">
+      <template x-if="phase === 'ready' && loadedSheet.sheet && !navState.recordId">
         <section>
           <p class="subtitle" x-text="recordCountText"></p>
           <div class="toolbar">
-            <input type="search" placeholder="Search" aria-label="Search records" x-model="searchQuery" @input="syncSearchQueryToUrl()" />
+            <input type="search" placeholder="Search" aria-label="Search records" x-model="navState.searchQuery" @input="syncSearchQueryToUrl()" />
             <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
           </div>
           <div id="sheet-settings" class="sheet-settings" popover role="dialog" aria-label="Sheet settings">
@@ -197,7 +197,7 @@
                 <div>
                   <select id="setting-record-name" x-model="titleFieldInput" :disabled="isSaving">
                     <option value="">Record ID</option>
-                    <template x-for="f in fields" :key="f.col">
+                    <template x-for="f in loadedSheet.fields" :key="f.col">
                       <option :value="String(f.col)" x-text="`[${f.name}]`"></option>
                     </template>
                   </select>
@@ -215,7 +215,7 @@
                 <tr>
                   <th class="meta ordinal" aria-label="Row number" title="Row number in Google Sheets"></th>
                   <th class="meta">ID</th>
-                  <template x-for="f in fields" :key="f.col"><th x-text="f.name"></th></template>
+                  <template x-for="f in loadedSheet.fields" :key="f.col"><th x-text="f.name"></th></template>
                 </tr>
               </thead>
               <tbody>
@@ -240,17 +240,17 @@
       <template x-if="phase === 'ready' && currentRecord">
         <nav class="tabs" aria-label="Record">
           <ul>
-            <li><a :href="hashFor({ recordId })" :aria-current="!isEditing && 'page'">View</a></li>
-            <li><a :href="hashFor({ recordId, isEditing: true })" :aria-current="isEditing && 'page'">Edit</a></li>
+            <li><a :href="hashFor({ recordId: navState.recordId })" :aria-current="!navState.isEditing && 'page'">View</a></li>
+            <li><a :href="hashFor({ recordId: navState.recordId, isEditing: true })" :aria-current="navState.isEditing && 'page'">Edit</a></li>
           </ul>
         </nav>
       </template>
 
       <!-- ===== record: read-only view ===== -->
 
-      <template x-if="phase === 'ready' && currentRecord && !isEditing">
+      <template x-if="phase === 'ready' && currentRecord && !navState.isEditing">
         <dl class="fields">
-          <template x-for="(f, i) in fields" :key="f.col">
+          <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
             <div>
               <dt x-text="f.name"></dt>
               <dd x-text="currentRecord.cells[i].value"></dd>
@@ -261,11 +261,11 @@
 
       <!-- ===== record: edit form (existing or new record), laid out like the view ===== -->
 
-      <template x-if="phase === 'ready' && ((currentRecord && isEditing) || isNewRecord)">
+      <template x-if="phase === 'ready' && ((currentRecord && navState.isEditing) || isNewRecord)">
         <form @submit.prevent="saveRecord({ addAnother: $event.submitter?.value === 'add-another' })">
           <p class="subtitle" x-show="isNewRecord">Adds a row at the end of the sheet.</p>
           <div class="fields">
-            <template x-for="(f, i) in fields" :key="f.col">
+            <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
               <div>
                 <label :for="`field-${i}`" x-text="f.name"></label>
                 <div>
@@ -282,14 +282,14 @@
             <div class="toolbar">
               <button type="submit" :disabled="isSaving || (!isNewRecord && !hasUnsavedChanges)" :aria-busy="isSaving" x-text="isNewRecord ? 'Create' : 'Save'"></button>
               <button type="submit" value="add-another" class="secondary" :disabled="isSaving" x-show="isNewRecord">Create and add another</button>
-              <a role="button" class="secondary outline" :href="isNewRecord ? hashFor() : hashFor({ recordId })">Cancel</a>
+              <a role="button" class="secondary outline" :href="isNewRecord ? hashFor() : hashFor({ recordId: navState.recordId })">Cancel</a>
               <button type="button" class="secondary delete" :disabled="isSaving" @click="deleteRecord()" x-show="!isNewRecord">Delete</button>
             </div>
           </div>
         </form>
       </template>
 
-      <template x-if="phase === 'ready' && recordId && !currentRecord && !isNewRecord">
+      <template x-if="phase === 'ready' && navState.recordId && !currentRecord && !isNewRecord">
         <article>
           <header><strong>Record not found</strong></header>
           It may have been deleted. <a :href="hashFor()">Back to all records</a>

@@ -1,48 +1,13 @@
 import Alpine from 'https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm.js';
 import * as google from './google.js';
 import * as sheets from './sheets.js';
-
-// All navigation state lives in the URL hash, as a path plus optional query:
-//
-//   #/<id>                           list of the spreadsheet's sheets
-//   #/<id>/<gid>                     list of records in a sheet   (?q=<search> filters it)
-//   #/<id>/<gid>/<recordId>          view a record
-//   #/<id>/<gid>/<recordId>/edit     edit a record
-//   #/<id>/<gid>/new                 create a record
-//
-// `id` is the spreadsheet ID and `gid` the sheet ID, as in Google Sheets' own URLs.
-const NEW_RECORD = 'new';
-const EDIT = 'edit';
-
-function parseUrlHash() {
-  const url = new URL(location.hash.slice(1) || '/', 'https://placeholder'); // URL() just needs some base
-  const [id, gid, recordId, action] = url.pathname.split('/').slice(1).map(decodeURIComponent);
-  return {
-    id: id || null,
-    gid: gid || null,
-    recordId: recordId || null,
-    isEditing: action === EDIT,
-    searchQuery: url.searchParams.get('q') ?? '',
-  };
-}
-
-function buildUrlHash({ id, gid, recordId, isEditing, searchQuery }) {
-  const path = [];
-  for (const segment of [id, gid, recordId, isEditing && EDIT]) {
-    if (!segment) break; // segments are positional, so stop at the first missing one
-    path.push(encodeURIComponent(segment));
-  }
-  const query = searchQuery ? `?${new URLSearchParams({ q: searchQuery })}` : '';
-  return `#/${path.join('/')}${query}`;
-}
+import { LoadedSheet } from './loaded-sheet.js';
+import { NEW_RECORD, NavState } from './nav-state.js';
 
 Alpine.data('app', () => ({
   // ---- state mirrored from the URL hash ----
-  id: null,
-  gid: null,
-  recordId: null, // a record id, NEW_RECORD, or null for the list view
-  isEditing: false, // whether an existing record is shown as an edit form rather than read-only
-  searchQuery: '', // filters the list view
+  // Replaced on navigation; `searchQuery` is also edited in place by the search box (and copied back to the URL).
+  navState: new NavState(),
 
   // ---- what the page is showing ----
   // 'landing' | 'needs-config' | 'needs-sign-in' | 'needs-file-access' | 'loading' | 'error' | 'ready'
@@ -51,26 +16,19 @@ Alpine.data('app', () => ({
   successMessage: null,
 
   // ---- data loaded from Google Sheets ----
-  loadedSheetKey: null, // `${id}/${gid}` (spreadsheet id / sheet id) of the data currently in `fields`/`records`
-  spreadsheet: null,
-  sheet: null, // properties of the selected sheet: { sheetId, title, index }
-  fields: [],
-  records: [],
-  settings: { metadataId: null, titleField: null }, // the sheet's settings, stored in its developer metadata
-  headerRow: { rowIndex: 0, metadataId: null }, // which row of the sheet holds the field names
+  loadedSheet: null, // LoadedSheet: the spreadsheet & sheet data last loaded, which may be for another page
   titleFieldInput: '', // the sheet settings form's title field (a field's `col`, or '' for none)
   headerRowInput: '', // the sheet settings form's header row number (from 1), while being edited
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
   draftValues: [], // form values for the current record, parallel to `fields`
-  detectedHeaderRowIndex: 0, // what header row detection picks for the sheet as loaded, ignoring any saved choice
   isSaving: false,
 
   async init() {
     // Tab title: the open spreadsheet's name, or just the app name when none is open.
     Alpine.effect(() => {
-      const name = this.id && this.phase === 'ready' ? this.spreadsheet?.properties.title : null;
+      const name = this.navState.id && this.phase === 'ready' ? this.loadedSheet?.title : null;
       document.title = name ? `${name} - gsheets-admin` : 'gsheets-admin';
     });
     if (!google.isConfigured()) return (this.phase = 'needs-config');
@@ -87,13 +45,17 @@ Alpine.data('app', () => ({
 
   /** Update state from the URL hash, loading the sheet's data if a different sheet is selected. */
   async syncWithUrlHash() {
-    Object.assign(this, parseUrlHash());
+    try {
+      this.navState = NavState.parse(location.hash);
+    } catch (e) {
+      return this.showError(e);
+    }
     this.successMessage = null;
-    if (!this.id) {
+    if (!this.navState.id) {
       this.phase = 'landing';
       return this.loadRecentSpreadsheets();
     }
-    if (`${this.id}/${this.gid}` !== this.loadedSheetKey) await this.loadSelectedSheet();
+    if (!this.navState.sheetHash().equals(this.loadedSheet?.navState)) await this.loadSelectedSheet();
     else this.phase = 'ready'; // already loaded, e.g. when coming back from the landing page
     this.resetDraftValues();
   },
@@ -102,96 +64,77 @@ Alpine.data('app', () => ({
    * URL hash for a page within the current spreadsheet & sheet. With no arguments, that's the list
    * view; pass e.g. `{ recordId }` for a record's page.
    */
-  hashFor({ gid = this.gid, recordId, isEditing, searchQuery } = {}) {
-    return buildUrlHash({ id: this.id, gid, recordId, isEditing, searchQuery });
+  hashFor({ gid = this.navState.gid, recordId, isEditing, searchQuery } = {}) {
+    return new NavState({ id: this.navState.id, gid, recordId, isEditing, searchQuery }).toString();
   },
 
   /** Navigate without adding a history entry (e.g. after a write), updating state to match. */
   replaceUrlHash(hash) {
     history.replaceState(null, '', hash);
-    Object.assign(this, parseUrlHash());
+    this.navState = NavState.parse(hash);
   },
 
   /** Keep the search box's contents in the URL, without a history entry for every keystroke. */
   syncSearchQueryToUrl() {
-    history.replaceState(null, '', this.hashFor({ searchQuery: this.searchQuery }));
+    history.replaceState(null, '', this.hashFor({ searchQuery: this.navState.searchQuery }));
   },
 
   openPastedSpreadsheetUrl(url) {
-    const id = url.match(/\/spreadsheets\/d\/([\w-]+)/)?.[1] ?? url.trim();
-    const gid = url.match(/[#&?]gid=(\d+)/)?.[1];
-    location.hash = buildUrlHash({ id, gid });
+    location.hash = NavState.fromGoogleSheetsUrl(url).toString();
   },
 
   // ---- page header ----
 
   /** Breadcrumbs for the current page within a sheet: `{ label, href }`, the last (current page) without an href. */
   get breadcrumbs() {
-    const crumbs = [{ label: this.spreadsheet.properties.title, href: this.spreadsheetHash() }];
-    if (this.sheet) crumbs.push({ label: this.sheet.title, href: this.hashFor() });
+    const { title, sheet } = this.loadedSheet;
+    const crumbs = [{ label: title, href: this.spreadsheetHash() }];
+    if (sheet) crumbs.push({ label: sheet.title, href: this.hashFor() });
     if (this.isNewRecord) crumbs.push({ label: 'New record' });
     else if (this.currentRecord) {
-      crumbs.push({ label: this.recordTitle(this.currentRecord), href: this.hashFor({ recordId: this.recordId }) });
-      if (this.isEditing) crumbs.push({ label: 'Edit' });
+      crumbs.push({ label: this.loadedSheet.recordTitle(this.currentRecord), href: this.hashFor({ recordId: this.navState.recordId }) });
+      if (this.navState.isEditing) crumbs.push({ label: 'Edit' });
     }
     return crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c));
   },
 
   get pageTitle() {
     if (this.isNewRecord) return 'New record';
-    if (this.currentRecord) return this.recordTitle(this.currentRecord);
-    return this.sheet?.title ?? this.spreadsheet.properties.title;
-  },
-
-  /** The spreadsheet's sheets' properties, in tab order: `{ sheetId, title, index }[]`. */
-  get allSheets() {
-    return this.spreadsheet.sheets.map((s) => s.properties);
-  },
-
-  /** A sheet's position (from 1) among the spreadsheet's tabs. */
-  sheetNumber(sheet) {
-    return (sheet.index ?? 0) + 1; // Google may omit a zero index
-  },
-
-  /** The field whose value names each record, if the sheet has one set (see `setTitleField`). */
-  get titleField() {
-    return this.fields.find((f) => f.id && f.id === this.settings.titleField) ?? null;
-  },
-
-  /** A record's name: its title field's value, or '' if there's no title field (or it's empty). */
-  recordName(record) {
-    const titleIndex = this.fields.indexOf(this.titleField);
-    return (titleIndex >= 0 && record.cells[titleIndex].value) || '';
-  },
-
-  /** A record's display title: its name, or its ID (as `#<id>`) if it has none. */
-  recordTitle(record) {
-    return this.recordName(record) || `#${record.id}`;
+    if (this.currentRecord) return this.loadedSheet.recordTitle(this.currentRecord);
+    return this.loadedSheet.sheet?.title ?? this.loadedSheet.title;
   },
 
   /** Settings form: set the header row field back to what detection picks (saved only when the form is). */
   redetectHeaderRow() {
-    this.headerRowInput = String(this.detectedHeaderRowIndex + 1);
+    this.headerRowInput = String(this.loadedSheet.detectedHeaderRowIndex + 1);
   },
 
   get hasSettingsChanges() {
-    return this.headerRowInput !== String(this.headerRow.rowIndex + 1) || this.titleFieldInput !== String(this.titleField?.col ?? '');
+    const { headerRow, titleField } = this.loadedSheet;
+    return this.headerRowInput !== String(headerRow.rowIndex + 1) || this.titleFieldInput !== String(titleField?.col ?? '');
+  },
+
+  /** Set the settings form's inputs to the sheet's saved settings. */
+  resetSettingsInputs() {
+    this.headerRowInput = String(this.loadedSheet.headerRow.rowIndex + 1);
+    this.titleFieldInput = String(this.loadedSheet.titleField?.col ?? '');
   },
 
   /** Save the sheet settings form: the header row (a row number from 1) and title field, whichever changed. */
   saveSettings() {
     const headerRowIndex = Number(this.headerRowInput) - 1;
     if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0) return;
-    const headerChanged = headerRowIndex !== this.headerRow.rowIndex;
-    const titleChanged = this.titleFieldInput !== String(this.titleField?.col ?? '');
-    const titleField = this.fields.find((f) => String(f.col) === this.titleFieldInput) ?? null;
+    const { sheet, fields, headerRow, settings } = this.loadedSheet;
+    const headerChanged = headerRowIndex !== headerRow.rowIndex;
+    const titleChanged = this.titleFieldInput !== String(this.loadedSheet.titleField?.col ?? '');
+    const titleField = fields.find((f) => String(f.col) === this.titleFieldInput) ?? null;
     const messages = [];
     if (headerChanged) messages.push(`Row ${headerRowIndex + 1} is now the header row.`);
     if (titleChanged) messages.push(titleField ? `Records are now named by ${titleField.name}.` : 'Records are now named by their ID.');
     return this.writeAndRefresh(async () => {
-      if (headerChanged) await sheets.setHeaderRow(this.id, this.sheet, headerRowIndex, this.headerRow);
-      if (titleChanged) await sheets.setTitleField(this.id, this.sheet, titleField, this.settings);
-      return this.hashFor({ searchQuery: this.searchQuery });
+      if (headerChanged) await sheets.setHeaderRow(this.navState.id, sheet, headerRowIndex, headerRow);
+      if (titleChanged) await sheets.setTitleField(this.navState.id, sheet, titleField, settings);
+      return this.hashFor({ searchQuery: this.navState.searchQuery });
     }, messages.join(' '));
   },
 
@@ -207,16 +150,8 @@ Alpine.data('app', () => ({
     if (!google.hasToken()) return (this.phase = 'needs-sign-in');
     this.phase = 'loading';
     try {
-      this.spreadsheet = await sheets.getSpreadsheet(this.id);
-      if (this.gid == null) {
-        // The Sheets page: just the spreadsheet's list of sheets.
-        Object.assign(this, { sheet: null, fields: [], records: [] });
-      } else {
-        this.sheet = this.allSheets.find((s) => String(s.sheetId) === this.gid);
-        if (!this.sheet) throw new Error(`No sheet with gid=${this.gid} in this spreadsheet`);
-        await this.fetchRecords();
-      }
-      this.loadedSheetKey = `${this.id}/${this.gid}`;
+      this.loadedSheet = await LoadedSheet.load(this.navState);
+      this.resetSettingsInputs();
       this.phase = 'ready';
     } catch (e) {
       // With the drive.file scope, a file the user hasn't picked for this app looks nonexistent.
@@ -230,23 +165,17 @@ Alpine.data('app', () => ({
     if (!google.hasToken()) return (this.recentSpreadsheets = []);
     try {
       const files = await sheets.listRecentSpreadsheets();
-      this.recentSpreadsheets = files.map((f) => ({ name: f.name, hash: buildUrlHash({ id: f.id }) }));
+      this.recentSpreadsheets = files.map((f) => ({ name: f.name, hash: new NavState({ id: f.id }).toString() }));
     } catch (e) {
       console.error(e);
       this.recentSpreadsheets = [];
     }
   },
 
-  async fetchRecords() {
-    Object.assign(this, await sheets.loadRecords(this.id, this.sheet));
-    this.headerRowInput = String(this.headerRow.rowIndex + 1);
-    this.titleFieldInput = String(this.titleField?.col ?? '');
-  },
-
   async signIn() {
     try {
       await google.authorize();
-      this.loadedSheetKey = null;
+      this.loadedSheet = null;
       await this.syncWithUrlHash();
     } catch (e) {
       this.showError(e);
@@ -258,7 +187,7 @@ Alpine.data('app', () => ({
     try {
       if (!google.hasToken()) await google.authorize(); // called before any await, so the popup isn't blocked
       const id = await google.chooseSpreadsheet();
-      if (id) location.hash = buildUrlHash({ id });
+      if (id) location.hash = new NavState({ id }).toString();
       else await this.loadRecentSpreadsheets(); // we may have just signed in
     } catch (e) {
       this.showError(e);
@@ -266,7 +195,7 @@ Alpine.data('app', () => ({
   },
 
   async requestFileAccess() {
-    if (await google.pickFile(this.id)) await this.syncWithUrlHash();
+    if (await google.pickFile(this.navState.id)) await this.syncWithUrlHash();
   },
 
   showError(e) {
@@ -279,13 +208,11 @@ Alpine.data('app', () => ({
   // ---- list view ----
 
   get matchingRecords() {
-    const q = this.searchQuery.trim().toLowerCase();
-    if (!q) return this.records;
-    return this.records.filter((r) => r.cells.some((c) => c.value.toLowerCase().includes(q)));
+    return this.loadedSheet.search(this.navState.searchQuery);
   },
 
   get recordCountText() {
-    const total = this.records.length;
+    const total = this.loadedSheet.records.length;
     const noun = total === 1 ? 'record' : 'records';
     const matching = this.matchingRecords.length;
     return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
@@ -294,25 +221,26 @@ Alpine.data('app', () => ({
   // ---- record pages ----
 
   get isNewRecord() {
-    return this.recordId === NEW_RECORD;
+    return this.navState.recordId === NEW_RECORD;
   },
 
   /** The existing record selected in the URL, or null (list view, new record, or not found). */
   get currentRecord() {
-    return this.records.find((r) => r.id === this.recordId) ?? null;
+    return this.loadedSheet?.findRecord(this.navState.recordId) ?? null;
   },
 
+  /** Whether the edit form differs from the current record (only meaningful for an existing record). */
   get hasUnsavedChanges() {
-    return this.draftValues.some((v, i) => v !== (this.currentRecord?.cells[i].value ?? ''));
+    return this.currentRecord?.differsFrom(this.draftValues) ?? false;
   },
 
   resetDraftValues() {
-    this.draftValues = this.fields.map((_, i) => this.currentRecord?.cells[i].value ?? '');
+    this.draftValues = this.currentRecord?.values ?? (this.loadedSheet?.fields ?? []).map(() => '');
   },
 
   /** Link to the sheet in Google Sheets' own UI, highlighting the record's row if given. */
   googleSheetsUrl(record) {
-    const base = this.googleSheetsSheetUrl(this.gid);
+    const base = this.googleSheetsSheetUrl(this.navState.gid);
     return record ? `${base}&range=${record.rowIndex + 1}:${record.rowIndex + 1}` : base;
   },
 
@@ -321,7 +249,7 @@ Alpine.data('app', () => ({
   },
 
   googleSheetsSpreadsheetUrl() {
-    return `https://docs.google.com/spreadsheets/d/${this.id}/edit`;
+    return `https://docs.google.com/spreadsheets/d/${this.navState.id}/edit`;
   },
 
   /**
@@ -329,12 +257,12 @@ Alpine.data('app', () => ({
    * a typical sheet or record ID; 60 bits of a random ID, so effectively unique) followed by an ellipsis.
    */
   get shortSpreadsheetId() {
-    return this.id.length > 10 ? `${this.id.slice(0, 10)}…` : this.id;
+    return this.navState.id.length > 10 ? `${this.navState.id.slice(0, 10)}…` : this.navState.id;
   },
 
   /** URL hash for the spreadsheet's Sheets page. */
   spreadsheetHash() {
-    return buildUrlHash({ id: this.id });
+    return new NavState({ id: this.navState.id }).toString();
   },
 
   /**
@@ -345,7 +273,8 @@ Alpine.data('app', () => ({
     this.isSaving = true;
     try {
       const nextHash = await write();
-      await this.fetchRecords();
+      this.loadedSheet = await this.loadedSheet.reload();
+      this.resetSettingsInputs();
       this.replaceUrlHash(nextHash);
       this.resetDraftValues();
       this.successMessage = successMessage;
@@ -358,26 +287,27 @@ Alpine.data('app', () => ({
 
   /** Save the form. For a new record, `addAnother` stays on a blank form afterwards, for entering several in a row. */
   async saveRecord({ addAnother = false } = {}) {
-    const values = this.fields.map((f, i) => ({ col: f.col, value: this.draftValues[i] }));
+    const { sheet } = this.loadedSheet;
     if (this.isNewRecord) {
+      const values = this.loadedSheet.cellWrites(this.draftValues);
       await this.writeAndRefresh(async () => {
-        const newRecordId = await sheets.createRecord(this.id, this.sheet, values);
+        const newRecordId = await sheets.createRecord(this.navState.id, sheet, values);
         return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
       }, 'Record created.');
       if (addAnother) this.$nextTick(() => document.querySelector('.fields input:not([readonly])')?.focus());
       return;
     }
-    const changedValues = values.filter((_, i) => this.draftValues[i] !== this.currentRecord.cells[i].value);
+    const changedValues = this.loadedSheet.cellWrites(this.draftValues, this.currentRecord);
     return this.writeAndRefresh(async () => {
-      await sheets.updateRecord(this.id, this.sheet, this.recordId, changedValues);
-      return this.hashFor({ recordId: this.recordId });
+      await sheets.updateRecord(this.navState.id, sheet, this.navState.recordId, changedValues);
+      return this.hashFor({ recordId: this.navState.recordId });
     }, 'Saved.');
   },
 
   deleteRecord() {
     if (!confirm('Delete this record? This deletes the whole row from the sheet.')) return;
     return this.writeAndRefresh(async () => {
-      await sheets.deleteRecord(this.id, this.sheet, this.recordId);
+      await sheets.deleteRecord(this.navState.id, this.loadedSheet.sheet, this.navState.recordId);
       return this.hashFor();
     }, 'Record deleted.');
   },

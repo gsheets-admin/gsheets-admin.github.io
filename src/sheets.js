@@ -10,6 +10,7 @@
 //   (e.g. the title field).
 // - Per-sheet settings are JSON in one sheet-level metadata entry.
 import { request } from './google.js';
+import { Record } from './record.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 // One metadata entry per record row (and per field with an ID), and all of them count toward
@@ -23,8 +24,6 @@ const SETTINGS_KEY = 'settings';
 
 /** @typedef {{ col: number, name: string, id: string | null }} Field (id: from column metadata, if assigned) */
 /** @typedef {{ metadataId: number | null, titleField: string | null }} SheetSettings (titleField: a field ID) */
-/** @typedef {{ value: string, formula: boolean }} Cell */
-/** @typedef {{ id: string, rowIndex: number, cells: Cell[] }} Record_ (cells are parallel to fields) */
 
 const quote = (sheetTitle) => `'${sheetTitle.replaceAll("'", "''")}'`;
 
@@ -77,7 +76,7 @@ const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m
 
 /** @typedef {{ rowIndex: number, metadataId: string }} HeaderRow */
 
-/** @returns {Promise<{ fields: Field[], records: Record_[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }>} */
+/** @returns {Promise<{ fields: Field[], records: Record[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }>} */
 export async function loadRecords(id, sheet) {
   const metadataFields = 'developerMetadata(metadataId,metadataKey)';
   const mask =
@@ -119,7 +118,7 @@ export async function loadRecords(id, sheet) {
   const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
   const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
   const settings = { metadataId: settingsMeta?.metadataId ?? null, titleField: storedSettings.titleField ?? null };
-  return { fields, records, settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows) };
+  return { fields, records: records.map((r) => new Record(r)), settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows) };
 }
 
 const batchUpdate = (id, requests) => request('POST', `${API}/${id}:batchUpdate`, { requests });
