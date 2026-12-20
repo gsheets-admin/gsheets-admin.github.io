@@ -26,11 +26,6 @@
           </ul>
         </nav>
       </template>
-      <select class="sheet-picker" aria-label="Sheet" x-show="phase === 'ready' && loadedSheet?.sheet && loadedSheet.allSheets.length > 1" @change="location.hash = hashFor({ gid: $event.target.value })">
-        <template x-for="s in loadedSheet?.allSheets ?? []" :key="s.sheetId">
-          <option :value="s.sheetId" :selected="String(s.sheetId) === navState.gid" x-text="s.title"></option>
-        </template>
-      </select>
     </header>
 
     <main class="container">

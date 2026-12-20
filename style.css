@@ -19,7 +19,6 @@
 .site-header .brand img { height: 1.5rem; width: 1.5rem; max-width: none; }
 .site-header nav[aria-label='breadcrumb'] { padding: 0; }
 .site-header nav[aria-label='breadcrumb'] ul { margin: 0; }
-.site-header .sheet-picker { width: auto; margin: 0 0 0 auto; }
 
 /* ---- page header: big title, muted subtitle line ---- */
 .page-title h1 { margin-bottom: calc(var(--pico-spacing) * 0.25); }

@@ -322,15 +322,6 @@ test.describe('list', () => {
     await expect(page).toHaveURL(`/#/${ID}/42`);
     await expect(firstCells(page)).toHaveText(['Apollo']);
   });
-
-  test('switches sheets with the sheet selector', async ({ page, sheetsApi }) => {
-    addTestSpreadsheet(sheetsApi);
-    await openApp(page);
-    await page.getByRole('combobox', { name: 'Sheet' }).selectOption({ label: "Bob's Projects" });
-    await expect(page).toHaveURL(`/#/${ID}/42`);
-    await expect(page.getByRole('heading', { name: "Bob's Projects" })).toBeVisible();
-    await expect(firstCells(page)).toHaveText(['Apollo']);
-  });
 });
 
 test.describe('records', () => {
