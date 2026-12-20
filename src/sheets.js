@@ -72,6 +72,70 @@ export function detectHeaderRow(rows) {
   return best;
 }
 
+// What each cell's text, formula and links are read from.
+const CELL_FIELDS = 'formattedValue,userEnteredValue,hyperlink,textFormatRuns,chipRuns,userEnteredFormat.textFormat.link';
+
+/**
+ * A cell's text split into runs (`textFormatRuns` or `chipRuns`): `{ text, run }[]`. Each run lasts
+ * until the next one starts; indexes count UTF-16 code units, like JS strings, and Google omits a 0
+ * `startIndex`. Text before the first run gets an empty run.
+ */
+function splitRuns(text, runs) {
+  if ((runs[0].startIndex ?? 0) > 0) runs = [{ startIndex: 0 }, ...runs];
+  return runs
+    .map((run, i) => ({ text: text.slice(run.startIndex ?? 0, runs[i + 1]?.startIndex ?? text.length), run }))
+    .filter((s) => s.text);
+}
+
+/** A cell's text split where its formatting changes, from its `textFormatRuns`: `{ text, format }[]`. */
+const runSegments = (text, runs) => splitRuns(text, runs).map((s) => ({ text: s.text, format: s.run.format ?? {} }));
+
+const sameFormat = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Where a smart chip links: a rich link's URI (e.g. a Drive file's), or a person chip's email address. */
+const chipLink = (chip) => chip?.richLinkProperties?.uri ?? (chip?.personProperties ? `mailto:${chip.personProperties.email}` : null);
+
+/**
+ * The display segments (`{ text, link }[]`) of a cell with smart chips ("pills" linking to Drive files,
+ * people, etc.). When read, a cell's `chipRuns` index its text as displayed (e.g. a Drive file chip's
+ * title), each chip lasting until the next run, which may be an unchipped one with an empty chip.
+ * (When *written*, each chip is instead an "@" placeholder in the user-entered text.)
+ */
+const chipSegments = (text, chipRuns) => splitRuns(text, chipRuns).map((s) => ({ text: s.text, link: chipLink(s.run.chip) }));
+
+/**
+ * A Record's Cell from the API's CellData. A whole-cell link may be stored as the cell's own text
+ * format, or as a single text format run covering all of its text (as Google Sheets' UI does). Text
+ * whose formatting varies within it (e.g. a link on only part of it) is `richText`. Text with smart chips is
+ * shown with their links, but the chips can't be edited here.
+ * @returns {import('./record.js').Cell}
+ */
+function toCell(c = {}) {
+  const formula = 'formulaValue' in (c.userEnteredValue ?? {});
+  if (!formula && c.chipRuns?.some((r) => chipLink(r.chip))) {
+    const value = c.formattedValue ?? '';
+    const segments = chipSegments(value, c.chipRuns);
+    return { value, formula, richText: false, smartChips: true, link: null, runFormat: null, segments };
+  }
+  const value = c.formattedValue ?? '';
+  const segments = !formula && value && c.textFormatRuns?.length ? runSegments(value, c.textFormatRuns) : [];
+  const richText = segments.some((s) => !sameFormat(s.format, segments[0].format));
+  const runFormat = segments.length && !richText ? segments[0].format : null;
+  const link = formula || richText ? null : (runFormat?.link?.uri ?? c.userEnteredFormat?.textFormat?.link?.uri ?? null);
+  return {
+    value,
+    formula,
+    richText,
+    smartChips: false,
+    link,
+    runFormat,
+    // For display. `hyperlink` is also set for =HYPERLINK() formulas and for text Google recognizes as a URL.
+    segments: richText
+      ? segments.map((s) => ({ text: s.text, link: s.format.link?.uri ?? null }))
+      : [{ text: value, link: link ?? c.hyperlink ?? null }],
+  };
+}
+
 const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m.metadataKey === key);
 
 /** @typedef {{ rowIndex: number, metadataId: string }} HeaderRow */
@@ -81,7 +145,7 @@ export async function loadRecords(id, sheet) {
   const metadataFields = 'developerMetadata(metadataId,metadataKey)';
   const mask =
     'sheets(developerMetadata(metadataId,metadataKey,metadataValue),' +
-    `data(rowData.values(formattedValue,userEnteredValue),rowMetadata.${metadataFields},columnMetadata.${metadataFields}))`;
+    `data(rowData.values(${CELL_FIELDS}),rowMetadata.${metadataFields},columnMetadata.${metadataFields}))`;
   const res = await request(
     'GET',
     `${API}/${id}?ranges=${encodeURIComponent(quote(sheet.title))}&fields=${encodeURIComponent(mask)}`,
@@ -104,10 +168,7 @@ export async function loadRecords(id, sheet) {
 
   const records = [];
   for (let rowIndex = headerRow.rowIndex + 1; rowIndex < rows.length; rowIndex++) {
-    const cells = fields.map(({ col }) => {
-      const c = rows[rowIndex][col] ?? {};
-      return { value: c.formattedValue ?? '', formula: 'formulaValue' in (c.userEnteredValue ?? {}) };
-    });
+    const cells = fields.map(({ col }) => toCell(rows[rowIndex][col]));
     if (!cells.some((c) => c.value)) continue;
     const meta = findMetadata(grid.rowMetadata?.[rowIndex], ROW_KEY);
     records.push({ id: meta && String(meta.metadataId), rowIndex, cells });
@@ -189,14 +250,41 @@ async function currentRowIndex(id, recordId) {
   return meta.location.dimensionRange.startIndex;
 }
 
-/** Write only the given cells (`USER_ENTERED`, so input is parsed as if typed into Sheets). */
-export async function updateRecord(id, sheet, recordId, changes /* [{ col, value }] */) {
+/**
+ * Write only the given cells. Plain values are written `USER_ENTERED`, so input is parsed as if typed
+ * into Sheets. A change with a `format` (a text format, e.g. `{ link: { uri } }`, or `{}` for none) is
+ * written as text with that format over all of it, replacing the cell's previous text formatting.
+ */
+export async function updateRecord(id, sheet, recordId, changes /* [{ col, value, format? }] */) {
   if (!changes.length) return;
-  const row = (await currentRowIndex(id, recordId)) + 1;
-  await request('POST', `${API}/${id}/values:batchUpdate`, {
-    valueInputOption: 'USER_ENTERED',
-    data: changes.map(({ col, value }) => ({ range: `${quote(sheet.title)}!${colLetter(col)}${row}`, values: [[value]] })),
-  });
+  const rowIndex = await currentRowIndex(id, recordId);
+  const plain = changes.filter((c) => !c.format);
+  const formatted = changes.filter((c) => c.format);
+  if (plain.length) {
+    await request('POST', `${API}/${id}/values:batchUpdate`, {
+      valueInputOption: 'USER_ENTERED',
+      data: plain.map(({ col, value }) => ({ range: `${quote(sheet.title)}!${colLetter(col)}${rowIndex + 1}`, values: [[value]] })),
+    });
+  }
+  if (formatted.length) {
+    await batchUpdate(id, formatted.map(({ col, value, format }) => formattedTextRequest(sheet.sheetId, rowIndex, col, value, format)));
+  }
+}
+
+/** Request to set a cell to `text` with `format` over all of it (clearing any cell-level link). */
+function formattedTextRequest(sheetId, rowIndex, columnIndex, text, format) {
+  const cell = {};
+  if (text) {
+    cell.userEnteredValue = { stringValue: text };
+    if (Object.keys(format).length) cell.textFormatRuns = [{ startIndex: 0, format }];
+  }
+  return {
+    updateCells: {
+      start: { sheetId, rowIndex, columnIndex },
+      rows: [{ values: [cell] }],
+      fields: 'userEnteredValue,textFormatRuns,userEnteredFormat.textFormat.link',
+    },
+  };
 }
 
 /** Append a row and give it an ID. Returns the new record's ID. */

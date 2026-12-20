@@ -63,6 +63,8 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 - ✅ Edit a record on a full-page form (`…/<recordId>/edit`, laid out like the view page; only changed cells are written, and input is parsed as if typed into Sheets)
 - ✅ Record name: choose which field names each record (default: its ID). Saved in the sheet as sheet-level developer metadata (`settings`, JSON), pointing at the field's column ID
 - ✅ Formula cells shown read-only
+- ✅ Links shown in lists and on record pages (opening in a new tab; in lists, the rest of the cell still opens the record); whole-cell links' text and URL editable; text with formatting that varies within it (e.g. a link on only part of it) shown read-only
+- ✅ Smart chips ("pills" linking to Google Drive files, people, etc.) shown as links, read-only
 - ✅ Create records (`…/new`; appended to the sheet), including "Create and add another"
 - ✅ Delete records (deletes the row)
 - ✅ Permanent record permalinks via row-level developer metadata

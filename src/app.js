@@ -2,6 +2,7 @@ import Alpine from 'https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm
 import * as google from './google.js';
 import * as sheets from './sheets.js';
 import { LoadedSheet } from './loaded-sheet.js';
+import { Record } from './record.js';
 import { NEW_RECORD, NavState } from './nav-state.js';
 
 Alpine.data('app', () => ({
@@ -22,7 +23,7 @@ Alpine.data('app', () => ({
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
-  draftValues: [], // form values for the current record, parallel to `fields`
+  drafts: [], // form values for the current record: Draft[] (see record.js), parallel to `fields`
   isSaving: false,
 
   async init() {
@@ -231,11 +232,44 @@ Alpine.data('app', () => ({
 
   /** Whether the edit form differs from the current record (only meaningful for an existing record). */
   get hasUnsavedChanges() {
-    return this.currentRecord?.differsFrom(this.draftValues) ?? false;
+    return this.currentRecord?.differsFrom(this.drafts) ?? false;
   },
 
   resetDraftValues() {
-    this.draftValues = this.currentRecord?.values ?? (this.loadedSheet?.fields ?? []).map(() => '');
+    this.drafts = this.currentRecord?.drafts ?? (this.loadedSheet?.fields ?? []).map(() => ({ value: '', link: null }));
+  },
+
+  /** Whether the edit form can change the current record's `i`th cell (a new record's always can). */
+  isEditable(i) {
+    return !this.currentRecord || Record.isEditable(this.currentRecord.cells[i]);
+  },
+
+  /** Whether any of a cell's text links somewhere (that `cellLinkHref` allows). */
+  hasLinks(cell) {
+    return cell.segments.some((s) => this.cellLinkHref(s.link));
+  },
+
+  /** Why the edit form can't change the current record's `i`th cell, or null if it can. */
+  readonlyReason(i) {
+    const cell = this.currentRecord?.cells[i];
+    if (cell?.formula) return 'Computed by a formula; edit it in Google Sheets.';
+    if (cell?.smartChips) return 'Smart chip; edit it in Google Sheets.';
+    if (cell?.richText) return 'Nontrivial formatting; edit in Google Sheets.';
+    return null;
+  },
+
+  /**
+   * Where a link in a cell goes: resolved against the spreadsheet's URL (Google Sheets' links to sheets
+   * and ranges within the spreadsheet look like `#gid=123`), or null if it isn't a web, email or phone link.
+   */
+  cellLinkHref(link) {
+    if (!link) return null;
+    try {
+      const url = new URL(link, this.googleSheetsSpreadsheetUrl());
+      return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : null;
+    } catch {
+      return null;
+    }
   },
 
   /** Link to the sheet in Google Sheets' own UI, highlighting the record's row if given. */
@@ -289,7 +323,7 @@ Alpine.data('app', () => ({
   async saveRecord({ addAnother = false } = {}) {
     const { sheet } = this.loadedSheet;
     if (this.isNewRecord) {
-      const values = this.loadedSheet.cellWrites(this.draftValues);
+      const values = this.loadedSheet.cellWrites(this.drafts);
       await this.writeAndRefresh(async () => {
         const newRecordId = await sheets.createRecord(this.navState.id, sheet, values);
         return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
@@ -297,7 +331,7 @@ Alpine.data('app', () => ({
       if (addAnother) this.$nextTick(() => document.querySelector('.fields input:not([readonly])')?.focus());
       return;
     }
-    const changedValues = this.loadedSheet.cellWrites(this.draftValues, this.currentRecord);
+    const changedValues = this.loadedSheet.cellWrites(this.drafts, this.currentRecord);
     return this.writeAndRefresh(async () => {
       await sheets.updateRecord(this.navState.id, sheet, this.navState.recordId, changedValues);
       return this.hashFor({ recordId: this.navState.recordId });

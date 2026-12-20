@@ -22,14 +22,26 @@ class HttpError extends Error {
 }
 
 /**
- * Cell values as tests write them: '' / undefined for empty, a string for a plain value, or
- * `{ formula, value }` for a formula and its computed value.
+ * Cell values as tests write them: '' / undefined for empty, a string for a plain value,
+ * `{ formula, value, hyperlink? }` for a formula and its computed value (`hyperlink` for =HYPERLINK()),
+ * `{ value, link }` for text linked all over (stored as Google Sheets' UI does: as one text format run),
+ * `{ value, runs?, cellLink? }` for text with the given `textFormatRuns` and/or a cell-level link, or
+ * `{ value, chipRuns }` for text with smart chips. As read from the real API, `chipRuns` index the
+ * text as displayed (a chip's title, not the "@" placeholder used when writing chips), and include the
+ * unchipped runs between chips, with empty chips.
+ *
+ * Stored as `{ value, formula?, hyperlink?, runs?, cellLink?, chipRuns? }`, or null for empty.
  */
 function toCell(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'string') return v.startsWith('=') ? { formula: v, value: '' } : { value: v };
-  return { formula: v.formula, value: v.value };
+  if (v.formula) return { formula: v.formula, value: v.value, hyperlink: v.hyperlink };
+  if (v.link) return { value: v.value, runs: [{ format: { link: { uri: v.link } } }] };
+  if (v.chipRuns) return { value: v.value, chipRuns: v.chipRuns };
+  return { value: v.value, runs: v.runs, cellLink: v.cellLink };
 }
+
+const UPDATE_CELLS_FIELDS = 'userEnteredValue,textFormatRuns,userEnteredFormat.textFormat.link';
 
 const colIndex = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
@@ -86,6 +98,11 @@ export class FakeSheetsApi {
   /** The sheet's values as a 2D array of strings, trailing empty cells/rows included as ''. */
   values(id, sheetTitle) {
     return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows.map((r) => r.cells.map((c) => c?.value ?? ''));
+  }
+
+  /** A cell as stored (see `toCell`), or null if empty. */
+  cell(id, sheetTitle, rowIndex, col) {
+    return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows[rowIndex]?.cells[col] ?? null;
   }
 
   /** Developer metadata on each row: an array (per row) of `{ metadataId, metadataKey, visibility }`. */
@@ -201,7 +218,16 @@ export class FakeSheetsApi {
     const cellJson = (c) => {
       if (!c) return {};
       const userEnteredValue = c.formula ? { formulaValue: c.formula } : { stringValue: c.value };
-      return c.value ? { formattedValue: c.value, userEnteredValue } : { userEnteredValue };
+      // `hyperlink` is set when the cell links to exactly one place.
+      const links = new Set((c.formula ? [c.hyperlink] : [...(c.runs ?? []).map((r) => r.format?.link?.uri), c.cellLink]).filter(Boolean));
+      return {
+        ...(c.value && { formattedValue: c.value }),
+        userEnteredValue,
+        ...(links.size === 1 && { hyperlink: [...links][0] }),
+        ...(c.runs && { textFormatRuns: c.runs }),
+        ...(c.chipRuns && { chipRuns: c.chipRuns }),
+        ...(c.cellLink && { userEnteredFormat: { textFormat: { link: { uri: c.cellLink } } } }),
+      };
     };
     const gridRowCount = Math.max(sheet.rows.length, 1000); // like a real sheet's mostly-empty grid
     const gridColumnCount = Math.max(...sheet.rows.map((r) => r.cells.length), sheet.columnMetadata.length, 26);
@@ -294,6 +320,24 @@ export class FakeSheetsApi {
             sheet.columnMetadata = sheet.columnMetadata.map((ms) => ms?.filter((m) => m.metadataId !== metadataId));
           }
           replies.push({ deleteDeveloperMetadata: { deletedDeveloperMetadata: [] } });
+        };
+      }
+      if (type === 'updateCells') {
+        const { start, rows, fields } = request.updateCells;
+        if (fields !== UPDATE_CELLS_FIELDS) throw new HttpError(501, `Fake Sheets API only updates cells' ${UPDATE_CELLS_FIELDS}`);
+        if (rows.length !== 1 || rows[0].values.length !== 1) throw new HttpError(501, 'Fake Sheets API only updates single cells');
+        const sheet = this.#sheetById(ss, start.sheetId);
+        const { userEnteredValue, textFormatRuns, userEnteredFormat } = rows[0].values[0];
+        const value = userEnteredValue?.stringValue ?? '';
+        if (userEnteredValue && !('stringValue' in userEnteredValue)) throw new HttpError(501, 'Fake Sheets API only writes stringValue cells');
+        if (textFormatRuns?.some((r) => !(r.startIndex >= 0 && r.startIndex < value.length))) {
+          throw new HttpError(400, 'textFormatRuns must start within the text');
+        }
+        return () => {
+          while (sheet.rows.length <= start.rowIndex) sheet.rows.push(this.#newRow([]));
+          const cellLink = userEnteredFormat?.textFormat?.link?.uri;
+          sheet.rows[start.rowIndex].cells[start.columnIndex] = value ? { value, runs: textFormatRuns, cellLink } : null;
+          replies.push({});
         };
       }
       if (type === 'deleteDimension') {

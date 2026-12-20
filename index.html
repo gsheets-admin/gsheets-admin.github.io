@@ -217,7 +217,15 @@
                 <template x-for="r in matchingRecords" :key="r.id">
                   <tr class="linked">
                     <td class="meta ordinal"><a :href="hashFor({ recordId: r.id })" tabindex="-1" x-text="r.rowIndex + 1"></a></td>
-                    <template x-for="(c, i) in r.cells" :key="i"><td><a :href="hashFor({ recordId: r.id })" :tabindex="i === 0 ? null : -1" x-text="c.value" :title="c.value"></a></td></template>
+                    <template x-for="(c, i) in r.cells" :key="i">
+                      <td :class="{ 'with-links': hasLinks(c) }">
+                        <a :href="hashFor({ recordId: r.id })" :tabindex="i === 0 ? null : -1" :title="c.value" :aria-label="hasLinks(c) ? c.value : null" x-text="hasLinks(c) ? '' : c.value"></a>
+                        <!-- A cell with links: its text sits over the record link, which shows through except where the text links elsewhere. -->
+                        <template x-if="hasLinks(c)">
+                          <div class="cell-text" :title="c.value"><template x-for="(s, j) in c.segments" :key="j"><span><template x-if="cellLinkHref(s.link)"><a :href="cellLinkHref(s.link)" target="_blank" rel="noopener" tabindex="-1" x-text="s.text"></a></template><template x-if="!cellLinkHref(s.link)"><span x-text="s.text"></span></template></span></template></div>
+                        </template>
+                      </td>
+                    </template>
                   </tr>
                 </template>
               </tbody>
@@ -245,7 +253,8 @@
           <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
             <div>
               <dt x-text="f.name"></dt>
-              <dd x-text="currentRecord.cells[i].value"></dd>
+              <!-- No whitespace between elements: values keep theirs (white-space: pre-wrap). -->
+              <dd :class="{ empty: !currentRecord.cells[i].value }"><template x-for="(s, j) in currentRecord.cells[i].segments" :key="j"><span><template x-if="cellLinkHref(s.link)"><a :href="cellLinkHref(s.link)" target="_blank" rel="noopener" x-text="s.text"></a></template><template x-if="!cellLinkHref(s.link)"><span x-text="s.text"></span></template></span></template></dd>
             </div>
           </template>
         </dl>
@@ -261,13 +270,19 @@
               <div>
                 <label :for="`field-${i}`" x-text="f.name"></label>
                 <div>
-                  <template x-if="currentRecord?.cells[i].formula">
-                    <input :id="`field-${i}`" :value="draftValues[i]" readonly :aria-describedby="`formula-${i}`" />
+                  <template x-if="!isEditable(i)">
+                    <input :id="`field-${i}`" :value="drafts[i].value" readonly :aria-describedby="`readonly-${i}`" :title="readonlyReason(i)" />
                   </template>
-                  <template x-if="!currentRecord?.cells[i].formula">
-                    <input :id="`field-${i}`" x-model="draftValues[i]" />
+                  <template x-if="isEditable(i)">
+                    <input :id="`field-${i}`" x-model="drafts[i].value" />
                   </template>
-                  <small x-show="currentRecord?.cells[i].formula" :id="`formula-${i}`">Computed by a formula; edit it in Google Sheets.</small>
+                  <!-- A whole-cell link's URL, under its text. -->
+                  <template x-if="isEditable(i) && currentRecord?.cells[i].link">
+                    <div class="link-input">
+                      <input :aria-label="`${f.name} link`" title="Link" x-model="drafts[i].link" placeholder="No link" inputmode="url" autocomplete="off" />
+                    </div>
+                  </template>
+                  <small x-show="!isEditable(i)" :id="`readonly-${i}`" x-text="readonlyReason(i)"></small>
                 </div>
               </div>
             </template>

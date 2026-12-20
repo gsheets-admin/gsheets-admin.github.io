@@ -76,8 +76,15 @@ nav.tabs a[aria-current='page'] { color: var(--pico-primary); border-bottom-colo
 .fields :is(dt, label) { margin: 0; padding-top: var(--input-padding-y); color: var(--pico-muted-color); font-weight: normal; text-align: right; }
 .fields > .toolbar { grid-column: 2; margin-top: calc(var(--pico-spacing) * 0.5); }
 .fields dd { margin: 0; padding: var(--input-padding-y) var(--input-padding-x); white-space: pre-wrap; overflow-wrap: anywhere; }
-.fields dd:empty::after { content: '—'; color: var(--pico-muted-color); }
+.fields dd.empty::after { content: '—'; color: var(--pico-muted-color); }
 .fields :is(input, select) { margin-bottom: 0; }
+/* A whole-cell link's URL input, under its text's: a link icon (Lucide's), then the input. */
+.fields .link-input { display: flex; align-items: center; gap: 0.5rem; margin-top: calc(var(--pico-spacing) * 0.25); }
+.fields .link-input::before {
+  content: ''; flex: none; width: 1rem; height: 1rem; background-color: var(--pico-muted-color);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fields .link-input input { flex: 1; min-width: 0; }
 .fields small { display: block; margin: calc(var(--pico-spacing) * 0.25) 0 0; color: var(--pico-muted-color); }
 @media (max-width: 576px) {
   .fields { grid-template-columns: 1fr; row-gap: 0; }
@@ -110,12 +117,23 @@ table.listing th.ordinal::before {
  * copy or open in a new tab. Only the first content cell's link is a tab stop.
  */
 table.listing tr.linked td { padding: 0; }
-table.listing tr.linked td a {
+table.listing tr.linked td > a {
   display: block; padding: calc(var(--pico-spacing) / 2) var(--pico-spacing);
   color: inherit; text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-table.listing :is(th.ordinal, tr.linked td.ordinal a) { padding-inline: 0.75rem; }
-table.listing tr.linked td a:empty::after { content: '—'; color: var(--pico-muted-color); }
+table.listing :is(th.ordinal, tr.linked td.ordinal > a) { padding-inline: 0.75rem; }
+table.listing tr.linked td:not(.with-links) > a:empty::after { content: '—'; color: var(--pico-muted-color); }
+/*
+ * A cell whose text links elsewhere: the record link covers the cell, under the text, which lets clicks
+ * through to it except on the text's own links.
+ */
+table.listing tr.linked td.with-links { position: relative; }
+table.listing tr.linked td.with-links > a { position: absolute; inset: 0; }
+table.listing tr.linked td.with-links .cell-text {
+  position: relative; padding: calc(var(--pico-spacing) / 2) var(--pico-spacing); pointer-events: none;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+table.listing tr.linked td.with-links .cell-text a { pointer-events: auto; }
 table.listing tr.linked:hover td { background-color: color-mix(in srgb, var(--pico-primary) 8%, transparent); }
 
 .notice { color: var(--pico-ins-color); }

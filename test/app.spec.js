@@ -489,3 +489,200 @@ test.describe('records', () => {
     expect(sheetsApi.values(ID, 'People').map((r) => r[0] ?? '')).toEqual(['Name', 'Alice', '', 'Carol']);
   });
 });
+
+test.describe('links', () => {
+  /** A sheet with links of every kind: whole-cell (as a text run, or the cell's own format), partial, =HYPERLINK(), and unsafe. */
+  function addLinkSpreadsheet(sheetsApi) {
+    sheetsApi.addSpreadsheet({
+      id: ID,
+      title: 'Links',
+      sheets: [
+        {
+          sheetId: 0,
+          title: 'Sites',
+          rows: [
+            ['Name', 'Website', 'Notes', 'Docs', 'Home'],
+            [
+              'Alice',
+              { value: "Alice's site", link: 'https://alice.example.com/' },
+              {
+                value: 'See the docs here',
+                runs: [{ format: {} }, { startIndex: 8, format: { link: { uri: 'https://docs.example.com/' } } }, { startIndex: 12, format: {} }],
+              },
+              { formula: '=HYPERLINK("https://docs.example.com/","Docs")', value: 'Docs', hyperlink: 'https://docs.example.com/' },
+              { value: 'Home', cellLink: 'https://home.example.com/' },
+            ],
+            ['Bob', { value: 'Other sheet', link: '#gid=42' }, { value: 'Sneaky', link: 'javascript:alert(1)' }, '', ''],
+          ],
+        },
+      ],
+    });
+  }
+
+  async function openRecord(page, name) {
+    await openApp(page);
+    await firstCells(page).filter({ hasText: name }).click(); // not the middle of the row, which may be a link
+  }
+
+  test("the list links a cell's linked text there, and the rest of the cell to the record", async ({ page, context, sheetsApi }) => {
+    await context.route('https://*.example.com/**', (route) => route.fulfill({ body: 'External' }));
+    addLinkSpreadsheet(sheetsApi);
+    await openApp(page);
+    const alice = listRows(page).filter({ hasText: 'Alice' });
+    const notes = alice.locator('td:nth-of-type(4)');
+    await expect(notes).toHaveText('See the docs here');
+    await expect(notes.getByRole('link', { name: 'docs', exact: true })).toHaveAttribute('href', 'https://docs.example.com/');
+    await expect(alice.locator('td:nth-of-type(3)').getByRole('link', { name: "Alice's site" }).last()).toHaveAttribute('target', '_blank');
+    await expect(listRows(page).filter({ hasText: 'Bob' }).getByRole('link', { name: 'Sneaky' })).toHaveAttribute('href', /^#\//); // only to the record
+
+    const listUrl = page.url();
+    const popup = page.waitForEvent('popup');
+    await notes.getByRole('link', { name: 'docs', exact: true }).click();
+    expect((await popup).url()).toBe('https://docs.example.com/');
+    expect(page.url()).toBe(listUrl);
+
+    // Clicks on unlinked text pass through it to the record link (so click where it is, not on it).
+    const text = await notes.getByText('See the', { exact: true }).boundingBox();
+    await page.mouse.click(text.x + text.width / 2, text.y + text.height / 2);
+    await expect(page).toHaveURL(new RegExp(`#/${ID}/0/\\d+$`));
+    await expect(viewField(page, 'Name')).toHaveText('Alice');
+
+    await page.goBack();
+    const box = await notes.boundingBox();
+    await notes.click({ position: { x: box.width - 4, y: box.height - 4 } }); // past the text
+    await expect(viewField(page, 'Name')).toHaveText('Alice');
+  });
+
+  test('a record page shows linked text as links, opening in a new tab', async ({ page, sheetsApi }) => {
+    addLinkSpreadsheet(sheetsApi);
+    await openRecord(page, 'Alice');
+
+    const website = viewField(page, 'Website').getByRole('link');
+    await expect(website).toHaveText("Alice's site");
+    await expect(website).toHaveAttribute('href', 'https://alice.example.com/');
+    await expect(website).toHaveAttribute('target', '_blank');
+    // Only the linked part of partly linked text.
+    await expect(viewField(page, 'Notes')).toHaveText('See the docs here');
+    await expect(viewField(page, 'Notes').getByRole('link')).toHaveText('docs');
+    await expect(viewField(page, 'Notes').getByRole('link')).toHaveAttribute('href', 'https://docs.example.com/');
+    await expect(viewField(page, 'Docs').getByRole('link')).toHaveAttribute('href', 'https://docs.example.com/');
+    await expect(viewField(page, 'Home').getByRole('link')).toHaveAttribute('href', 'https://home.example.com/');
+  });
+
+  test('links within the spreadsheet go to it in Google Sheets; unsafe links are plain text', async ({ page, sheetsApi }) => {
+    addLinkSpreadsheet(sheetsApi);
+    await openRecord(page, 'Bob');
+
+    await expect(viewField(page, 'Website').getByRole('link')).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${ID}/edit#gid=42`);
+    await expect(viewField(page, 'Notes')).toHaveText('Sneaky');
+    await expect(viewField(page, 'Notes').getByRole('link')).toHaveCount(0);
+    await expect(viewField(page, 'Docs')).toHaveText(''); // shown as a dash
+  });
+
+  test("edits a whole-cell link's text and URL, keeping it linked all over", async ({ page, sheetsApi }) => {
+    addLinkSpreadsheet(sheetsApi);
+    await openRecord(page, 'Alice');
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+
+    await expect(page.getByLabel('Website', { exact: true })).toHaveValue("Alice's site");
+    await expect(page.getByLabel('Website link')).toHaveValue('https://alice.example.com/');
+    await expect(page.getByLabel('Name link')).toHaveCount(0); // only linked cells have a URL
+    await page.getByLabel('Website', { exact: true }).fill('Personal site');
+    await page.getByLabel('Website link').fill('https://alice.example.org/');
+    await page.getByLabel('Home', { exact: true }).fill('Homepage'); // a cell-level link
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(viewField(page, 'Website').getByRole('link')).toHaveAttribute('href', 'https://alice.example.org/');
+    await expect(viewField(page, 'Website')).toHaveText('Personal site');
+    await expect(viewField(page, 'Home').getByRole('link')).toHaveAttribute('href', 'https://home.example.com/');
+    await expect(viewField(page, 'Home')).toHaveText('Homepage');
+
+    expect(sheetsApi.cell(ID, 'Sites', 1, 1)).toMatchObject({
+      value: 'Personal site',
+      runs: [{ startIndex: 0, format: { link: { uri: 'https://alice.example.org/' } } }],
+    });
+    expect(sheetsApi.cell(ID, 'Sites', 1, 4)).toMatchObject({ value: 'Homepage', cellLink: undefined });
+    expect(sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/)).toHaveLength(0); // that would drop the links
+  });
+
+  test('clearing the URL leaves plain text', async ({ page, sheetsApi }) => {
+    addLinkSpreadsheet(sheetsApi);
+    await openRecord(page, 'Alice');
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+
+    await page.getByLabel('Website link').fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(viewField(page, 'Website')).toHaveText("Alice's site");
+    await expect(viewField(page, 'Website').getByRole('link')).toHaveCount(0);
+    expect(sheetsApi.cell(ID, 'Sites', 1, 1)).toEqual({ value: "Alice's site", runs: undefined, cellLink: undefined });
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await expect(page.getByLabel('Website link')).toHaveCount(0);
+  });
+
+  test("partly formatted text and formulas are read-only, saying why", async ({ page, sheetsApi }) => {
+    addLinkSpreadsheet(sheetsApi);
+    await openRecord(page, 'Alice');
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+
+    const notes = page.getByLabel('Notes', { exact: true });
+    await expect(notes).toHaveValue('See the docs here');
+    await expect(notes).not.toBeEditable();
+    await expect(notes).toHaveAttribute('title', 'Nontrivial formatting; edit in Google Sheets.');
+    await expect(notes).toHaveAccessibleDescription('Nontrivial formatting; edit in Google Sheets.');
+    await expect(page.getByLabel('Docs', { exact: true })).not.toBeEditable();
+    await expect(page.getByLabel('Docs', { exact: true })).toHaveAccessibleDescription('Computed by a formula; edit it in Google Sheets.');
+    await expect(page.getByLabel('Notes link')).toHaveCount(0);
+  });
+
+  test('smart chips link to what they stand for, and are read-only', async ({ page, sheetsApi }) => {
+    const doc = 'https://docs.google.com/document/d/doc123/edit';
+    const folder = 'https://drive.google.com/drive/folders/folder456';
+    sheetsApi.addSpreadsheet({
+      id: ID,
+      title: 'Chips',
+      sheets: [
+        {
+          sheetId: 0,
+          title: 'Projects',
+          rows: [
+            ['Name', 'Spec', 'Notes'],
+            [
+              'Apollo',
+              { value: 'Apollo spec', chipRuns: [{ chip: { richLinkProperties: { uri: doc, mimeType: 'application/vnd.google-apps.document' } } }] },
+              {
+                value: 'Jane Doe owns Apollo files.',
+                // Runs index the displayed text, each chip lasting until the next run (which may have an empty chip).
+                chipRuns: [
+                  { chip: { personProperties: { email: 'jane@example.com' } } },
+                  { startIndex: 8, chip: {} },
+                  { startIndex: 14, chip: { richLinkProperties: { uri: folder, mimeType: 'application/vnd.google-apps.folder' } } },
+                  { startIndex: 26, chip: {} },
+                ],
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    await openApp(page);
+
+    const row = listRows(page).first();
+    await expect(row.locator('td:nth-of-type(3)').getByRole('link', { name: 'Apollo spec' }).last()).toHaveAttribute('href', doc);
+    await expect(row.locator('td:nth-of-type(4)')).toHaveText('Jane Doe owns Apollo files.');
+
+    await firstCells(page).click();
+    await expect(viewField(page, 'Spec').getByRole('link')).toHaveAttribute('href', doc);
+    const notes = viewField(page, 'Notes').getByRole('link');
+    await expect(notes).toHaveText(['Jane Doe', 'Apollo files']);
+    await expect(notes.first()).toHaveAttribute('href', 'mailto:jane@example.com');
+    await expect(notes.last()).toHaveAttribute('href', folder);
+
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await expect(page.getByLabel('Spec', { exact: true })).not.toBeEditable();
+    await expect(page.getByLabel('Spec', { exact: true })).toHaveAccessibleDescription('Smart chip; edit it in Google Sheets.');
+    await expect(page.getByLabel('Spec link')).toHaveCount(0);
+  });
+});
