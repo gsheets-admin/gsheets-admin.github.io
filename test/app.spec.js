@@ -62,7 +62,7 @@ test.describe('startup', () => {
     await openApp(page, `#/${ID}`);
 
     await page.getByRole('button', { name: 'Select spreadsheet' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster'); // the Sheets page
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster Spreadsheet'); // the Sheets page
     await listRows(page).filter({ hasText: 'People' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}/0`);
@@ -159,7 +159,7 @@ test.describe('landing page', () => {
     await page.getByRole('button', { name: 'Choose from Google Drive' }).click();
 
     await expect(page).toHaveURL(`/#/${ID}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster Spreadsheet');
   });
 
   test("doesn't list spreadsheets when signed out", async ({ page, sheetsApi }) => {
@@ -278,7 +278,7 @@ test.describe('list', () => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page, `#/${ID}/42`);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText("Bob's Projects");
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("Bob's Projects Sheet");
     await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}/42`);
     await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${ID}/edit#gid=42`);
     await expect(page.getByRole('link', { name: 'Sheet 2' })).toHaveAttribute('target', '_blank');
@@ -291,6 +291,16 @@ test.describe('list', () => {
 
     await page.getByRole('link', { name: 'gsheets-admin' }).first().click();
     await expect(page).toHaveTitle('gsheets-admin');
+  });
+
+  test('the title says what kind of page it is', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page, `#/${ID}`);
+    await expect(page.locator('.page-type')).toHaveText('Spreadsheet');
+    await page.getByRole('link', { name: 'People' }).first().click();
+    await expect(page.locator('.page-type')).toHaveText('Sheet');
+    await listRows(page).filter({ hasText: 'Alice' }).click();
+    await expect(page.locator('.page-type')).toHaveText('Record');
   });
 
   test('the spreadsheet breadcrumb leads to the Sheets page, listing its sheets in tab order', async ({ page, sheetsApi }) => {
@@ -307,7 +317,7 @@ test.describe('list', () => {
     await expect(page.getByRole('combobox', { name: 'Sheet' })).toBeHidden(); // no current sheet to switch from
 
     // Title: the name, a permanent link here, and a Google Sheets link opening in a new tab.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team Roster Spreadsheet');
     await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Permanent link to this page' })).toHaveAttribute('href', `#/${ID}`);
     const sheetsLink = page.getByRole('link', { name: 'Google Sheets' });
     await expect(sheetsLink).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${ID}/edit`);
@@ -337,7 +347,7 @@ test.describe('records', () => {
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
     const recordId = recordIdFromUrl(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`#${recordId}`); // no title field yet
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`#${recordId} Record`); // no title field yet
     const breadcrumbs = page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('listitem');
     await expect(breadcrumbs).toHaveText(['Team Roster', 'People', `#${recordId}`]);
     await expect(page.getByRole('link', { name: 'View' })).toHaveAttribute('aria-current', 'page');
@@ -387,7 +397,7 @@ test.describe('records', () => {
 
     await page.reload(); // the choice is read back from the sheet
     await listRows(page).filter({ hasText: 'Bob' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bob');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bob Record');
 
     await page.getByRole('link', { name: 'People' }).click();
     await page.getByRole('button', { name: 'Sheet settings' }).click();

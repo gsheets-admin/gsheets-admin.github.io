@@ -27,7 +27,10 @@
  * its row, sheet or spreadsheet in Google Sheets.
  */
 .record-ref .detail { margin-left: 0.75em; font-weight: normal; color: var(--pico-muted-color); }
-h1 .record-ref .detail { font-size: 0.5em; }
+/* Centered on the name's middle, so the page type text and the icons line up with each other. */
+h1 .record-ref .detail { font-size: 0.5em; vertical-align: middle; }
+/* An icon link otherwise sits on the baseline, riding higher than the text beside it. */
+.record-ref .detail > a.ref { vertical-align: middle; }
 /* Links in titles and listings look like plain text until hovered. */
 :is(.record-ref, .meta) a { color: inherit; text-decoration: none; }
 /* A permalink: its app's icon (gsheets-admin's or Google Sheets'), then its text. */
