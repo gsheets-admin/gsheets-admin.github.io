@@ -55,7 +55,7 @@ jobs:
           GOOGLE_APP_ID: ${{ vars.GOOGLE_APP_ID }}
         run: |
           mkdir _site
-          cp -r index.html style.css src _site/
+          cp -r index.html style.css src images _site/
           jq -nr '
             ["GOOGLE_CLIENT_ID", "GOOGLE_PICKER_API_KEY", "GOOGLE_APP_ID"]
             | if all(env[.]) then . else error("Missing \(map(select(env[.] | not) | "$\(.)") | join(", "))!") end
