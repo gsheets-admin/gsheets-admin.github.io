@@ -41,22 +41,17 @@ function toCell(v) {
   return { value: v.value, runs: v.runs, cellLink: v.cellLink };
 }
 
-const UPDATE_CELLS_FIELDS = 'userEnteredValue,textFormatRuns,userEnteredFormat.textFormat.link';
-
-const colIndex = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-
 function colLetter(col) {
   let s = '';
   for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
 }
 
-/** Parse `'Sheet Title'!C5`, `Title!A1`, or `'Sheet Title'` into `{ title, row, col }` (0-based). */
+/** Parse `'Sheet Title'!C5`, `Title!A1`, or `'Sheet Title'` into `{ title }`. */
 function parseRange(range) {
-  const m = range.match(/^(?:'((?:[^']|'')*)'|([^!']+))(?:!([A-Z]+)(\d+))?$/);
+  const m = range.match(/^(?:'((?:[^']|'')*)'|([^!']+))(?:![A-Z]+\d+)?$/);
   if (!m) throw new HttpError(400, `Fake Sheets API can't parse range: ${range}`);
-  const title = m[1] != null ? m[1].replaceAll("''", "'") : m[2];
-  return { title, col: m[3] ? colIndex(m[3]) : null, row: m[4] ? Number(m[4]) - 1 : null };
+  return { title: m[1] != null ? m[1].replaceAll("''", "'") : m[2] };
 }
 
 const formatTitle = (title) => (/^[A-Za-z0-9_]+$/.test(title) ? title : `'${title.replaceAll("'", "''")}'`);
@@ -98,11 +93,6 @@ export class FakeSheetsApi {
   /** The sheet's values as a 2D array of strings, trailing empty cells/rows included as ''. */
   values(id, sheetTitle) {
     return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows.map((r) => r.cells.map((c) => c?.value ?? ''));
-  }
-
-  /** A cell as stored (see `toCell`), or null if empty. */
-  cell(id, sheetTitle, rowIndex, col) {
-    return this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows[rowIndex]?.cells[col] ?? null;
   }
 
   /** Developer metadata on each row: an array (per row) of `{ metadataId, metadataKey, visibility }`. */
@@ -183,10 +173,6 @@ export class FakeSheetsApi {
       return url.searchParams.has('ranges') ? this.#getGrid(ss, url.searchParams.get('ranges')) : this.#getProperties(id, ss);
     }
     if (method === 'POST' && suffix === ':batchUpdate') return this.#batchUpdate(ss, body);
-    if (method === 'GET' && suffix.startsWith('/developerMetadata/')) {
-      return this.#getMetadata(ss, Number(suffix.split('/').pop()));
-    }
-    if (method === 'POST' && suffix === '/values:batchUpdate') return this.#valuesBatchUpdate(ss, body);
     const append = suffix.match(/^\/values\/(.+):append$/);
     if (method === 'POST' && append) return this.#append(ss, parseRange(append[1]), url.searchParams, body);
 
@@ -322,62 +308,10 @@ export class FakeSheetsApi {
           replies.push({ deleteDeveloperMetadata: { deletedDeveloperMetadata: [] } });
         };
       }
-      if (type === 'updateCells') {
-        const { start, rows, fields } = request.updateCells;
-        if (fields !== UPDATE_CELLS_FIELDS) throw new HttpError(501, `Fake Sheets API only updates cells' ${UPDATE_CELLS_FIELDS}`);
-        if (rows.length !== 1 || rows[0].values.length !== 1) throw new HttpError(501, 'Fake Sheets API only updates single cells');
-        const sheet = this.#sheetById(ss, start.sheetId);
-        const { userEnteredValue, textFormatRuns, userEnteredFormat } = rows[0].values[0];
-        const value = userEnteredValue?.stringValue ?? '';
-        if (userEnteredValue && !('stringValue' in userEnteredValue)) throw new HttpError(501, 'Fake Sheets API only writes stringValue cells');
-        if (textFormatRuns?.some((r) => !(r.startIndex >= 0 && r.startIndex < value.length))) {
-          throw new HttpError(400, 'textFormatRuns must start within the text');
-        }
-        return () => {
-          while (sheet.rows.length <= start.rowIndex) sheet.rows.push(this.#newRow([]));
-          const cellLink = userEnteredFormat?.textFormat?.link?.uri;
-          sheet.rows[start.rowIndex].cells[start.columnIndex] = value ? { value, runs: textFormatRuns, cellLink } : null;
-          replies.push({});
-        };
-      }
-      if (type === 'deleteDimension') {
-        const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
-        if (dimension !== 'ROWS') throw new HttpError(501, 'Fake Sheets API only deletes rows');
-        const sheet = this.#sheetById(ss, sheetId);
-        return () => {
-          sheet.rows.splice(startIndex, endIndex - startIndex);
-          replies.push({});
-        };
-      }
       throw new HttpError(501, `Fake Sheets API doesn't implement batchUpdate request ${type}`);
     });
     actions.forEach((apply) => apply());
     return { replies };
-  }
-
-  #getMetadata(ss, metadataId) {
-    for (const sheet of ss.sheets) {
-      const rowIndex = sheet.rows.findIndex((r) => r.metadata.some((m) => m.metadataId === metadataId));
-      if (rowIndex >= 0) {
-        const metadata = sheet.rows[rowIndex].metadata.find((m) => m.metadataId === metadataId);
-        return { ...metadata, location: this.#rowLocation(sheet, rowIndex) };
-      }
-    }
-    throw new HttpError(404, `No developer metadata with ID ${metadataId}`);
-  }
-
-  #valuesBatchUpdate(ss, { valueInputOption, data }) {
-    if (valueInputOption !== 'USER_ENTERED') throw new HttpError(501, 'Fake Sheets API only supports USER_ENTERED');
-    for (const { range, values } of data) {
-      const { title, row, col } = parseRange(range);
-      if (row == null || values.length !== 1 || values[0].length !== 1) {
-        throw new HttpError(501, 'Fake Sheets API only supports single-cell value updates');
-      }
-      const sheet = this.#sheetByTitle(ss, title);
-      while (sheet.rows.length <= row) sheet.rows.push(this.#newRow([]));
-      sheet.rows[row].cells[col] = toCell(values[0][0]);
-    }
-    return { totalUpdatedCells: data.length };
   }
 
   #append(ss, { title }, params, { values }) {

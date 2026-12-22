@@ -2,7 +2,6 @@ import Alpine from 'https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm
 import * as google from './google.js';
 import * as sheets from './sheets.js';
 import { LoadedSheet } from './loaded-sheet.js';
-import { Record } from './record.js';
 import { NEW_RECORD, NavState } from './nav-state.js';
 
 Alpine.data('app', () => ({
@@ -23,7 +22,7 @@ Alpine.data('app', () => ({
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
-  drafts: [], // form values for the current record: Draft[] (see record.js), parallel to `fields`
+  newRecordValues: [], // the new record form's values: string[], parallel to `fields`
   isSaving: false,
 
   async init() {
@@ -58,15 +57,15 @@ Alpine.data('app', () => ({
     }
     if (!this.navState.sheetHash().equals(this.loadedSheet?.navState)) await this.loadSelectedSheet();
     else this.phase = 'ready'; // already loaded, e.g. when coming back from the landing page
-    this.resetDraftValues();
+    this.resetNewRecordValues();
   },
 
   /**
    * URL hash for a page within the current spreadsheet & sheet. With no arguments, that's the list
    * view; pass e.g. `{ recordId }` for a record's page.
    */
-  hashFor({ gid = this.navState.gid, recordId, isEditing, searchQuery } = {}) {
-    return new NavState({ id: this.navState.id, gid, recordId, isEditing, searchQuery }).toString();
+  hashFor({ gid = this.navState.gid, recordId, searchQuery } = {}) {
+    return new NavState({ id: this.navState.id, gid, recordId, searchQuery }).toString();
   },
 
   /** Navigate without adding a history entry (e.g. after a write), updating state to match. */
@@ -92,10 +91,7 @@ Alpine.data('app', () => ({
     const crumbs = [{ label: title, href: this.spreadsheetHash() }];
     if (sheet) crumbs.push({ label: sheet.title, href: this.hashFor() });
     if (this.isNewRecord) crumbs.push({ label: 'New record' });
-    else if (this.currentRecord) {
-      crumbs.push({ label: this.loadedSheet.recordTitle(this.currentRecord), href: this.hashFor({ recordId: this.navState.recordId }) });
-      if (this.navState.isEditing) crumbs.push({ label: 'Edit' });
-    }
+    else if (this.currentRecord) crumbs.push({ label: this.loadedSheet.recordTitle(this.currentRecord) });
     return crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c));
   },
 
@@ -230,32 +226,13 @@ Alpine.data('app', () => ({
     return this.loadedSheet?.findRecord(this.navState.recordId) ?? null;
   },
 
-  /** Whether the edit form differs from the current record (only meaningful for an existing record). */
-  get hasUnsavedChanges() {
-    return this.currentRecord?.differsFrom(this.drafts) ?? false;
-  },
-
-  resetDraftValues() {
-    this.drafts = this.currentRecord?.drafts ?? (this.loadedSheet?.fields ?? []).map(() => ({ value: '', link: null }));
-  },
-
-  /** Whether the edit form can change the current record's `i`th cell (a new record's always can). */
-  isEditable(i) {
-    return !this.currentRecord || Record.isEditable(this.currentRecord.cells[i]);
+  resetNewRecordValues() {
+    this.newRecordValues = (this.loadedSheet?.fields ?? []).map(() => '');
   },
 
   /** Whether any of a cell's text links somewhere (that `cellLinkHref` allows). */
   hasLinks(cell) {
     return cell.segments.some((s) => this.cellLinkHref(s.link));
-  },
-
-  /** Why the edit form can't change the current record's `i`th cell, or null if it can. */
-  readonlyReason(i) {
-    const cell = this.currentRecord?.cells[i];
-    if (cell?.formula) return 'Computed by a formula; edit it in Google Sheets.';
-    if (cell?.smartChips) return 'Smart chip; edit it in Google Sheets.';
-    if (cell?.richText) return 'Nontrivial formatting; edit in Google Sheets.';
-    return null;
   },
 
   /**
@@ -310,7 +287,7 @@ Alpine.data('app', () => ({
       this.loadedSheet = await this.loadedSheet.reload();
       this.resetSettingsInputs();
       this.replaceUrlHash(nextHash);
-      this.resetDraftValues();
+      this.resetNewRecordValues();
       this.successMessage = successMessage;
     } catch (e) {
       this.showError(e);
@@ -319,31 +296,14 @@ Alpine.data('app', () => ({
     }
   },
 
-  /** Save the form. For a new record, `addAnother` stays on a blank form afterwards, for entering several in a row. */
-  async saveRecord({ addAnother = false } = {}) {
-    const { sheet } = this.loadedSheet;
-    if (this.isNewRecord) {
-      const values = this.loadedSheet.cellWrites(this.drafts);
-      await this.writeAndRefresh(async () => {
-        const newRecordId = await sheets.createRecord(this.navState.id, sheet, values);
-        return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
-      }, 'Record created.');
-      if (addAnother) this.$nextTick(() => document.querySelector('.fields input:not([readonly])')?.focus());
-      return;
-    }
-    const changedValues = this.loadedSheet.cellWrites(this.drafts, this.currentRecord);
-    return this.writeAndRefresh(async () => {
-      await sheets.updateRecord(this.navState.id, sheet, this.navState.recordId, changedValues);
-      return this.hashFor({ recordId: this.navState.recordId });
-    }, 'Saved.');
-  },
-
-  deleteRecord() {
-    if (!confirm('Delete this record? This deletes the whole row from the sheet.')) return;
-    return this.writeAndRefresh(async () => {
-      await sheets.deleteRecord(this.navState.id, this.loadedSheet.sheet, this.navState.recordId);
-      return this.hashFor();
-    }, 'Record deleted.');
+  /** Create a record from the new record form. `addAnother` stays on a blank form afterwards, for entering several in a row. */
+  async createRecord({ addAnother = false } = {}) {
+    const values = this.loadedSheet.cellValues(this.newRecordValues);
+    await this.writeAndRefresh(async () => {
+      const newRecordId = await sheets.createRecord(this.navState.id, this.loadedSheet.sheet, values);
+      return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
+    }, 'Record created.');
+    if (addAnother) this.$nextTick(() => document.querySelector('.fields input')?.focus());
   },
 }));
 

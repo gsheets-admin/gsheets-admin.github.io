@@ -60,13 +60,12 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 - ✅ Client-side search across all fields, kept in the URL (`?q=…`), with a record count
 - ✅ Record and sheet IDs shown as `#<id>` links to their pages, and row/sheet positions as plain numbers (in a Sheets-style first column in lists); each shown as an icon link (gsheets-admin's for pages here, Google Sheets' — opening in a new tab — for rows, sheets and spreadsheets)
 - ✅ View a record on its own page (`#/<id>/<gid>/<recordId>`), with breadcrumbs and View / Edit tabs
-- ✅ Edit a record on a full-page form (`…/<recordId>/edit`, laid out like the view page; only changed cells are written, and input is parsed as if typed into Sheets)
+- ⬜ Edit a record on a full-page form. The Edit tab is disabled: an earlier version was removed pending a redesign (see git history)
 - ✅ Record name: choose which field names each record (default: its ID). Saved in the sheet as sheet-level developer metadata (`settings`, JSON), pointing at the field's column ID
-- ✅ Formula cells shown read-only
-- ✅ Links shown in lists and on record pages (opening in a new tab; in lists, the rest of the cell still opens the record); whole-cell links' text and URL editable; text with formatting that varies within it (e.g. a link on only part of it) shown read-only
-- ✅ Smart chips ("pills" linking to Google Drive files, people, etc.) shown as links, read-only
+- ✅ Links shown in lists and on record pages (opening in a new tab; in lists, the rest of the cell still opens the record), including links on only part of a cell's text
+- ✅ Smart chips ("pills" linking to Google Drive files, people, etc.) shown as links
 - ✅ Create records (`…/new`; appended to the sheet), including "Create and add another"
-- ✅ Delete records (deletes the row)
+- ⬜ Delete records (removed for now, pending a redesign; see git history)
 - ✅ Permanent record permalinks via row-level developer metadata
 - ⬜ Automatic token refresh: access tokens expire after ~1 hour, but once the user has consented, a new one can be requested without a consent prompt as part of a user action (e.g. before the API calls a click triggers). Currently an expired token sends you back to the "Sign in with Google" screen.
 - ⬜ Tab-style sheet switcher, like Google Sheets' own tabs (currently a dropdown in the header)
@@ -74,7 +73,7 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
   - ⬜ Fetch each sheet's order, hidden status and type, and skip chart-only sheets (which currently fail to load)
 - 🚧 Permanent per-field identifiers/permalinks (column-level developer metadata, key `c`): assigned only to fields a setting refers to (currently just the title field); no field permalinks yet
 - ⬜ Field types/widgets derived from data validation & number formats (dropdowns, checkboxes, dates, …)
-- ⬜ Multi-line text fields: the edit form uses single-line inputs, which drop line breaks, so editing a multi-line value loses them (unedited fields aren't written, so they're unaffected). Use a `<textarea>` for those.
+- ⬜ Multi-line text fields: the new record form uses single-line inputs, which drop line breaks. Use a `<textarea>` for those.
 - ⬜ Customization & configuration stored in spreadsheet-level developer metadata (e.g. which columns show in the list, labels)
 - ⬜ Read-only mode for spreadsheets the user can view but not edit (row IDs are currently assigned on load, which needs edit access)
 - ⬜ Conflict detection when a row changed in Sheets since it was loaded

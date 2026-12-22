@@ -87,13 +87,11 @@ test.describe('startup', () => {
 
   test('returns to the sign-in screen when the token stops working', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
-    await openApp(page);
-    await listRows(page).filter({ hasText: 'Bob' }).click();
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await page.getByLabel('Email').fill('robert@example.com');
+    await openApp(page, `#/${ID}/0/new`);
+    await page.getByLabel('Name').fill('Dave');
 
     sheetsApi.expireToken();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   });
@@ -144,7 +142,7 @@ test.describe('landing page', () => {
     await openApp(page);
     await expect(listRows(page)).toHaveCount(3);
 
-    await page.getByRole('link', { name: 'gsheets-admin' }).click();
+    await page.getByRole('link', { name: 'gsheets-admin', exact: true }).click();
     await expect(page.getByLabel('Google Sheets URL')).toBeVisible();
     await page.goBack();
 
@@ -289,7 +287,7 @@ test.describe('list', () => {
     await openApp(page);
     await expect(page).toHaveTitle('Team Roster - gsheets-admin');
 
-    await page.getByRole('link', { name: 'gsheets-admin' }).first().click();
+    await page.getByRole('link', { name: 'gsheets-admin', exact: true }).first().click();
     await expect(page).toHaveTitle('gsheets-admin');
   });
 
@@ -407,39 +405,14 @@ test.describe('records', () => {
     expect(settings()).toEqual([expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) })]); // updated in place
   });
 
-  test('edits a record, writing only the changed cell', async ({ page, sheetsApi }) => {
+  test('the Edit tab is disabled for now', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
     await listRows(page).filter({ hasText: 'Alice' }).click();
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page).toHaveURL(/\/edit$/);
-
-    await expect(page.getByLabel('Score')).not.toBeEditable(); // formula
-    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await page.getByLabel('Email').fill('alice@new.example.com');
-    await page.getByRole('button', { name: 'Save' }).click();
-
-    await expect(page.getByText('Saved.')).toBeVisible();
-    await expect(page).not.toHaveURL(/\/edit$/);
-    await expect(viewField(page, 'Email')).toHaveText('alice@new.example.com');
-
-    expect(sheetsApi.values(ID, 'People')[1]).toEqual(['Alice', 'ignored', 'alice@new.example.com', '5']);
-    const [update] = sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/);
-    expect(update.body.data).toEqual([{ range: "'People'!C2", values: [['alice@new.example.com']] }]);
-  });
-
-  test('Cancel discards unsaved edits', async ({ page, sheetsApi }) => {
-    addTestSpreadsheet(sheetsApi);
-    await openApp(page);
-    await listRows(page).filter({ hasText: 'Bob' }).click();
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await page.getByLabel('Email').fill('changed@example.com');
-    await page.getByRole('button', { name: 'Cancel' }).click();
-
-    await expect(viewField(page, 'Email')).toHaveText('bob@example.com');
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page.getByLabel('Email')).toHaveValue('bob@example.com');
-    expect(sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/)).toHaveLength(0);
+    const edit = page.getByRole('link', { name: 'Edit', exact: true });
+    await expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await expect(edit).toHaveAttribute('title', 'Not implemented yet!');
+    await expect(edit).not.toHaveAttribute('href');
   });
 
   test('creates a record', async ({ page, sheetsApi }) => {
@@ -473,21 +446,6 @@ test.describe('records', () => {
     await expect(page.getByLabel('Name')).toHaveValue('');
     await expect(page.getByLabel('Name')).toBeFocused();
     expect(sheetsApi.values(ID, 'People')[5]).toEqual(['Dave', '', '', '']);
-  });
-
-  test('deletes a record', async ({ page, sheetsApi }) => {
-    addTestSpreadsheet(sheetsApi);
-    await openApp(page);
-    await listRows(page).filter({ hasText: 'Bob' }).click();
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Delete' }).click();
-
-    await expect(page.getByText('Record deleted.')).toBeVisible();
-    await expect(page).toHaveURL(`/#/${ID}/0`);
-    await expect(listRows(page)).toHaveCount(2);
-    expect(sheetsApi.values(ID, 'People').map((r) => r[0] ?? '')).toEqual(['Name', 'Alice', '', 'Carol']);
   });
 });
 
@@ -580,65 +538,7 @@ test.describe('links', () => {
     await expect(viewField(page, 'Docs')).toHaveText(''); // shown as a dash
   });
 
-  test("edits a whole-cell link's text and URL, keeping it linked all over", async ({ page, sheetsApi }) => {
-    addLinkSpreadsheet(sheetsApi);
-    await openRecord(page, 'Alice');
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-
-    await expect(page.getByLabel('Website', { exact: true })).toHaveValue("Alice's site");
-    await expect(page.getByLabel('Website link')).toHaveValue('https://alice.example.com/');
-    await expect(page.getByLabel('Name link')).toHaveCount(0); // only linked cells have a URL
-    await page.getByLabel('Website', { exact: true }).fill('Personal site');
-    await page.getByLabel('Website link').fill('https://alice.example.org/');
-    await page.getByLabel('Home', { exact: true }).fill('Homepage'); // a cell-level link
-    await page.getByRole('button', { name: 'Save' }).click();
-
-    await expect(page.getByText('Saved.')).toBeVisible();
-    await expect(viewField(page, 'Website').getByRole('link')).toHaveAttribute('href', 'https://alice.example.org/');
-    await expect(viewField(page, 'Website')).toHaveText('Personal site');
-    await expect(viewField(page, 'Home').getByRole('link')).toHaveAttribute('href', 'https://home.example.com/');
-    await expect(viewField(page, 'Home')).toHaveText('Homepage');
-
-    expect(sheetsApi.cell(ID, 'Sites', 1, 1)).toMatchObject({
-      value: 'Personal site',
-      runs: [{ startIndex: 0, format: { link: { uri: 'https://alice.example.org/' } } }],
-    });
-    expect(sheetsApi.cell(ID, 'Sites', 1, 4)).toMatchObject({ value: 'Homepage', cellLink: undefined });
-    expect(sheetsApi.requestsMatching('POST', /\/values:batchUpdate$/)).toHaveLength(0); // that would drop the links
-  });
-
-  test('clearing the URL leaves plain text', async ({ page, sheetsApi }) => {
-    addLinkSpreadsheet(sheetsApi);
-    await openRecord(page, 'Alice');
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-
-    await page.getByLabel('Website link').fill('');
-    await page.getByRole('button', { name: 'Save' }).click();
-
-    await expect(page.getByText('Saved.')).toBeVisible();
-    await expect(viewField(page, 'Website')).toHaveText("Alice's site");
-    await expect(viewField(page, 'Website').getByRole('link')).toHaveCount(0);
-    expect(sheetsApi.cell(ID, 'Sites', 1, 1)).toEqual({ value: "Alice's site", runs: undefined, cellLink: undefined });
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page.getByLabel('Website link')).toHaveCount(0);
-  });
-
-  test("partly formatted text and formulas are read-only, saying why", async ({ page, sheetsApi }) => {
-    addLinkSpreadsheet(sheetsApi);
-    await openRecord(page, 'Alice');
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-
-    const notes = page.getByLabel('Notes', { exact: true });
-    await expect(notes).toHaveValue('See the docs here');
-    await expect(notes).not.toBeEditable();
-    await expect(notes).toHaveAttribute('title', 'Nontrivial formatting; edit in Google Sheets.');
-    await expect(notes).toHaveAccessibleDescription('Nontrivial formatting; edit in Google Sheets.');
-    await expect(page.getByLabel('Docs', { exact: true })).not.toBeEditable();
-    await expect(page.getByLabel('Docs', { exact: true })).toHaveAccessibleDescription('Computed by a formula; edit it in Google Sheets.');
-    await expect(page.getByLabel('Notes link')).toHaveCount(0);
-  });
-
-  test('smart chips link to what they stand for, and are read-only', async ({ page, sheetsApi }) => {
+  test('smart chips link to what they stand for', async ({ page, sheetsApi }) => {
     const doc = 'https://docs.google.com/document/d/doc123/edit';
     const folder = 'https://drive.google.com/drive/folders/folder456';
     sheetsApi.addSpreadsheet({
@@ -680,10 +580,5 @@ test.describe('links', () => {
     await expect(notes).toHaveText(['Jane Doe', 'Apollo files']);
     await expect(notes.first()).toHaveAttribute('href', 'mailto:jane@example.com');
     await expect(notes.last()).toHaveAttribute('href', folder);
-
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page.getByLabel('Spec', { exact: true })).not.toBeEditable();
-    await expect(page.getByLabel('Spec', { exact: true })).toHaveAccessibleDescription('Smart chip; edit it in Google Sheets.');
-    await expect(page.getByLabel('Spec link')).toHaveCount(0);
   });
 });

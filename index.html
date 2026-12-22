@@ -238,15 +238,16 @@
       <template x-if="phase === 'ready' && currentRecord">
         <nav class="tabs" aria-label="Record">
           <ul>
-            <li><a :href="hashFor({ recordId: navState.recordId })" :aria-current="!navState.isEditing && 'page'">View</a></li>
-            <li><a :href="hashFor({ recordId: navState.recordId, isEditing: true })" :aria-current="navState.isEditing && 'page'">Edit</a></li>
+            <li><a :href="hashFor({ recordId: navState.recordId })" aria-current="page">View</a></li>
+            <!-- Editing is disabled for now. -->
+            <li><a role="link" aria-disabled="true" title="Not implemented yet!">Edit</a></li>
           </ul>
         </nav>
       </template>
 
       <!-- ===== record: read-only view ===== -->
 
-      <template x-if="phase === 'ready' && currentRecord && !navState.isEditing">
+      <template x-if="phase === 'ready' && currentRecord">
         <dl class="fields">
           <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
             <div>
@@ -258,37 +259,22 @@
         </dl>
       </template>
 
-      <!-- ===== record: edit form (existing or new record), laid out like the view ===== -->
+      <!-- ===== new record form, laid out like the view ===== -->
 
-      <template x-if="phase === 'ready' && ((currentRecord && navState.isEditing) || isNewRecord)">
-        <form @submit.prevent="saveRecord({ addAnother: $event.submitter?.value === 'add-another' })">
-          <p class="subtitle" x-show="isNewRecord">Adds a row at the end of the sheet.</p>
+      <template x-if="phase === 'ready' && isNewRecord">
+        <form @submit.prevent="createRecord({ addAnother: $event.submitter?.value === 'add-another' })">
+          <p class="subtitle">Adds a row at the end of the sheet.</p>
           <div class="fields">
             <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
               <div>
                 <label :for="`field-${i}`" x-text="f.name"></label>
-                <div>
-                  <template x-if="!isEditable(i)">
-                    <input :id="`field-${i}`" :value="drafts[i].value" readonly :aria-describedby="`readonly-${i}`" :title="readonlyReason(i)" />
-                  </template>
-                  <template x-if="isEditable(i)">
-                    <input :id="`field-${i}`" x-model="drafts[i].value" />
-                  </template>
-                  <!-- A whole-cell link's URL, under its text. -->
-                  <template x-if="isEditable(i) && currentRecord?.cells[i].link">
-                    <div class="link-input">
-                      <input :aria-label="`${f.name} link`" title="Link" x-model="drafts[i].link" placeholder="No link" inputmode="url" autocomplete="off" />
-                    </div>
-                  </template>
-                  <small x-show="!isEditable(i)" :id="`readonly-${i}`" x-text="readonlyReason(i)"></small>
-                </div>
+                <input :id="`field-${i}`" x-model="newRecordValues[i]" />
               </div>
             </template>
             <div class="toolbar">
-              <button type="submit" :disabled="isSaving || (!isNewRecord && !hasUnsavedChanges)" :aria-busy="isSaving" x-text="isNewRecord ? 'Create' : 'Save'"></button>
-              <button type="submit" value="add-another" class="secondary" :disabled="isSaving" x-show="isNewRecord">Create and add another</button>
-              <a role="button" class="secondary outline" :href="isNewRecord ? hashFor() : hashFor({ recordId: navState.recordId })">Cancel</a>
-              <button type="button" class="secondary delete" :disabled="isSaving" @click="deleteRecord()" x-show="!isNewRecord">Delete</button>
+              <button type="submit" :disabled="isSaving" :aria-busy="isSaving">Create</button>
+              <button type="submit" value="add-another" class="secondary" :disabled="isSaving">Create and add another</button>
+              <a role="button" class="secondary outline" :href="hashFor()">Cancel</a>
             </div>
           </div>
         </form>
@@ -301,5 +287,9 @@
         </article>
       </template>
     </main>
+
+    <footer class="container site-footer">
+      <small><a href="https://github.com/gsheets-admin/gsheets-admin.github.io" target="_blank" rel="noopener">gsheets-admin on GitHub</a></small>
+    </footer>
   </body>
 </html>

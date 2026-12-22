@@ -111,21 +111,8 @@ export class LoadedSheet {
     return this.records.filter((r) => r.matches(query));
   }
 
-  /**
-   * Cell writes (`{ col, value, format? }[]`, for sheets.js) to save form `drafts` (`Draft[]`, parallel to the
-   * fields): all of them for a new record, or just the changed ones for an existing `record`. A cell
-   * whose text is formatted all over (e.g. a whole-cell link) keeps that format, with the edited link.
-   */
-  cellWrites(drafts, record = null) {
-    return this.fields.flatMap((f, i) => {
-      const { value, link } = drafts[i];
-      const cell = record?.cells[i];
-      if (cell && value === cell.value && link === cell.link) return [];
-      if (!cell?.link && !cell?.runFormat) return [{ col: f.col, value }];
-      const { link: _, ...format } = cell.runFormat ?? {};
-      const uri = link?.trim();
-      if (uri) format.link = { uri };
-      return [{ col: f.col, value: value || uri || '', format }]; // linked text can't be empty: show the URL, as Google Sheets does
-    });
+  /** Cell values (`{ col, value }[]`, for sheets.js) for a new record's form `values` (`string[]`, parallel to the fields). */
+  cellValues(values) {
+    return this.fields.map((f, i) => ({ col: f.col, value: values[i] }));
   }
 }
