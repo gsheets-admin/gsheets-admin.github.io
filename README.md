@@ -18,11 +18,13 @@ _Status: In development ([details](#status))_
 
 3. Voilà! You now have a beautiful and customizable [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete) UI automatically derived from the rows and columns in your spreadsheet, allowing you to:
     * list and search records;
-    * view/edit/delete individual records on a full page form;
-    * manage field or field-value notes via the cell notes feature;
-    * and collaborate and communicate in per-record or even per-field comment streams;
+    * view/~~edit~~/~~delete~~ individual records on a full page form;
+    * ~~manage field or field-value notes via the cell notes feature~~;
+    * ~~and collaborate and communicate in per-record or even per-field comment streams~~;
 
     all backed by real Google Sheets data that you can view or edit in the native Google Sheets UI too.
+
+(~~Crossed out~~ features are planned but not yet implemented.)
 
 ## How it works
 
