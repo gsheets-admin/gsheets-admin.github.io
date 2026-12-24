@@ -22,7 +22,7 @@ _Status: In development ([details](#status))_
     * ~~manage field or field-value notes via the cell notes feature~~;
     * ~~and collaborate and communicate in per-record or even per-field comment streams~~;
 
-    all backed by real Google Sheets data that you can view or edit in the native Google Sheets UI too.
+    all backed by regular Google Sheets data that you can view or edit in the native Google Sheets UI too.
 
 (~~Crossed out~~ features are planned but not yet implemented.)
 
