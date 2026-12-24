@@ -116,7 +116,7 @@
                 <span class="detail">
                   <button
                     type="button" class="kebab" aria-label="Sheet settings" title="Sheet settings" popovertarget="sheet-settings"
-                    @click="placeSettingsPopover($el)"></button>
+                    @click="placePopover('sheet-settings', $el)"></button>
                 </span>
               </span>
             </template>
@@ -199,29 +199,65 @@
                   <small>Which field names each record. Used to determine page heading for individual records.</small>
                 </div>
               </div>
+              <div>
+                <label id="setting-hidden-columns-label">Hidden columns</label>
+                <div>
+                  <table class="hidden-columns" aria-labelledby="setting-hidden-columns-label" x-show="loadedSheet.hiddenFields.length">
+                    <tbody>
+                      <template x-for="f in loadedSheet.hiddenFields" :key="f.col">
+                        <tr>
+                          <td>
+                            <div class="column-heading">
+                              <span :class="{ 'will-show': willShow(f) }" :title="willShow(f) ? 'Will be shown on save' : null" x-text="f.name"></span>
+                              <button type="button" class="kebab" :disabled="isSaving" :aria-label="`Column settings: ${f.name}`" :title="`Column settings: ${f.name}`" @click="openHiddenColumnMenu(f, $el)"></button>
+                            </div>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                  <!-- Inside the settings popover, so opening it doesn't close the settings. -->
+                  <div id="hidden-column-menu" class="column-menu" popover>
+                    <button type="button" class="linklike" x-show="!willShow(columnMenuField)" @click="showMenuColumn()">Show column in list view</button>
+                    <button type="button" class="linklike" x-show="columnMenuField && willShow(columnMenuField)" @click="keepMenuColumnHidden()">Hide column in list view</button>
+                  </div>
+                  <small x-show="!loadedSheet.hiddenFields.length"><em>None. Hide a column from its heading's settings menu in the list.</em></small>
+                  <small>Fields the list view leaves out; records still show all of them. Showing a column again takes effect on Save.</small>
+                </div>
+              </div>
               <div class="toolbar">
                 <button type="submit" :disabled="isSaving || !hasSettingsChanges" :aria-busy="isSaving">Save</button>
               </div>
             </form>
+          </div>
+          <div id="column-menu" class="column-menu" popover>
+            <button type="button" class="linklike" :disabled="isSaving" @click="hideMenuColumn()">Hide column in list view</button>
           </div>
           <div class="overflow-auto">
             <table class="striped listing">
               <thead>
                 <tr>
                   <th class="meta ordinal" aria-label="Row number" title="Row number in Google Sheets"></th>
-                  <template x-for="f in loadedSheet.fields" :key="f.col"><th x-text="f.name"></th></template>
+                  <template x-for="col in loadedSheet.listColumns" :key="col.field.col">
+                    <th>
+                      <div class="column-heading">
+                      <span x-text="col.field.name"></span>
+                      <button type="button" class="kebab" :aria-label="`Column settings: ${col.field.name}`" :title="`Column settings: ${col.field.name}`" @click="openColumnMenu(col.field, $el)"></button>
+                      </div>
+                    </th>
+                  </template>
                 </tr>
               </thead>
               <tbody>
                 <template x-for="r in matchingRecords" :key="r.id">
                   <tr class="linked">
                     <td class="meta ordinal"><a :href="hashFor({ recordId: r.id })" tabindex="-1" x-text="r.rowIndex + 1"></a></td>
-                    <template x-for="(c, i) in r.cells" :key="i">
-                      <td :class="{ 'with-links': hasLinks(c) }">
-                        <a :href="hashFor({ recordId: r.id })" :tabindex="i === 0 ? null : -1" :title="c.value" :aria-label="hasLinks(c) ? c.value : null" x-text="hasLinks(c) ? '' : c.value"></a>
+                    <template x-for="(col, n) in loadedSheet.listColumns" :key="col.index">
+                      <td :class="{ 'with-links': hasLinks(r.cells[col.index]) }">
+                        <a :href="hashFor({ recordId: r.id })" :tabindex="n === 0 ? null : -1" :title="r.cells[col.index].value" :aria-label="hasLinks(r.cells[col.index]) ? r.cells[col.index].value : null" x-text="hasLinks(r.cells[col.index]) ? '' : r.cells[col.index].value"></a>
                         <!-- A cell with links: its text sits over the record link, which shows through except where the text links elsewhere. -->
-                        <template x-if="hasLinks(c)">
-                          <div class="cell-text" :title="c.value"><template x-for="(s, j) in c.segments" :key="j"><span><template x-if="cellLinkHref(s.link)"><a :href="cellLinkHref(s.link)" target="_blank" rel="noopener" tabindex="-1" x-text="s.text"></a></template><template x-if="!cellLinkHref(s.link)"><span x-text="s.text"></span></template></span></template></div>
+                        <template x-if="hasLinks(r.cells[col.index])">
+                          <div class="cell-text" :title="r.cells[col.index].value"><template x-for="(s, j) in r.cells[col.index].segments" :key="j"><span><template x-if="cellLinkHref(s.link)"><a :href="cellLinkHref(s.link)" target="_blank" rel="noopener" tabindex="-1" x-text="s.text"></a></template><template x-if="!cellLinkHref(s.link)"><span x-text="s.text"></span></template></span></template></div>
                         </template>
                       </td>
                     </template>

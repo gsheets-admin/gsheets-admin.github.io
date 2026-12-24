@@ -88,7 +88,7 @@ test.describe('startup', () => {
   test('returns to the sign-in screen when the token stops working', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page, `#/${ID}/0/new`);
-    await page.getByLabel('Name').fill('Dave');
+    await page.getByLabel('Name', { exact: true }).fill('Dave');
 
     sheetsApi.expireToken();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -405,6 +405,47 @@ test.describe('records', () => {
     expect(settings()).toEqual([expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) })]); // updated in place
   });
 
+  test('hides columns via the column menu or sheet settings, remembered in the sheet', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+
+    await page.getByRole('button', { name: 'Column settings: Email' }).click();
+    await page.getByRole('button', { name: 'Hide column in list view' }).click();
+    await expect(page.getByText('Column Email is now hidden from the list.')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Score' })).toBeVisible();
+    await expect(listRows(page).first()).not.toContainText('alice@example.com');
+
+    const [, , [emailColumnId]] = sheetsApi.columnMetadata(ID, 'People');
+    expect(sheetsApi.sheetMetadata(ID, 'People')).toEqual([
+      expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null, hiddenFields: [String(emailColumnId.metadataId)] }) }),
+    ]);
+
+    await page.reload(); // read back from the sheet
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
+    await listRows(page).first().click();
+    await expect(viewField(page, 'Email')).toHaveText('alice@example.com'); // still on the record page
+
+    await page.getByRole('link', { name: 'People' }).click();
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    const hiddenTable = page.getByRole('table', { name: 'Hidden columns' });
+    await expect(hiddenTable.getByRole('cell')).toHaveCount(1); // only the hidden ones
+    await expect(hiddenTable.getByRole('cell')).toContainText('Email');
+    await hiddenTable.getByRole('button', { name: 'Column settings: Email' }).click();
+    await page.getByRole('button', { name: 'Show column in list view' }).click();
+    await expect(hiddenTable.getByTitle('Will be shown on save')).toHaveText('Email'); // marked, not removed yet
+    await hiddenTable.getByRole('button', { name: 'Column settings: Email' }).click(); // undo
+    await page.getByRole('button', { name: 'Hide column in list view' }).click();
+    await expect(hiddenTable.getByTitle('Will be shown on save')).toHaveCount(0);
+    await hiddenTable.getByRole('button', { name: 'Column settings: Email' }).click();
+    await page.getByRole('button', { name: 'Show column in list view' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toBeVisible();
+    expect(sheetsApi.sheetMetadata(ID, 'People')).toEqual([
+      expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) }),
+    ]);
+  });
+
   test('the Edit tab is disabled for now', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);
@@ -421,7 +462,7 @@ test.describe('records', () => {
     await page.getByRole('button', { name: 'New record' }).click();
     await expect(page).toHaveURL(`/#/${ID}/0/new`);
 
-    await page.getByLabel('Name').fill('Dave');
+    await page.getByLabel('Name', { exact: true }).fill('Dave');
     await page.getByLabel('Email').fill('dave@example.com');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
 
@@ -438,7 +479,7 @@ test.describe('records', () => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page, `#/${ID}/0/new`);
 
-    await page.getByLabel('Name').fill('Dave');
+    await page.getByLabel('Name', { exact: true }).fill('Dave');
     await page.getByRole('button', { name: 'Create and add another' }).click();
 
     await expect(page.getByText('Record created.')).toBeVisible();

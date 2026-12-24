@@ -23,7 +23,7 @@ const COLUMN_KEY = 'c';
 const SETTINGS_KEY = 'settings';
 
 /** @typedef {{ col: number, name: string, id: string | null }} Field (id: from column metadata, if assigned) */
-/** @typedef {{ metadataId: number | null, titleField: string | null }} SheetSettings (titleField: a field ID) */
+/** @typedef {{ metadataId: number | null, titleField: string | null, hiddenFields: string[] }} SheetSettings (field IDs: titleField, and the fields hidden from the list view) */
 
 const quote = (sheetTitle) => `'${sheetTitle.replaceAll("'", "''")}'`;
 
@@ -158,7 +158,11 @@ export async function loadRecords(id, sheet) {
 
   const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
   const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
-  const settings = { metadataId: settingsMeta?.metadataId ?? null, titleField: storedSettings.titleField ?? null };
+  const settings = {
+    metadataId: settingsMeta?.metadataId ?? null,
+    titleField: storedSettings.titleField ?? null,
+    hiddenFields: storedSettings.hiddenFields ?? [],
+  };
   return { fields, records: records.map((r) => new Record(r)), settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows) };
 }
 
@@ -198,20 +202,16 @@ export async function setHeaderRow(id, sheet, rowIndex, headerRow) {
   await batchUpdate(id, requests);
 }
 
-/**
- * Make `field` (or none, if null) the sheet's title field: the field whose value names each record.
- * Gives the field an ID first if it doesn't have one yet.
- */
-export async function setTitleField(id, sheet, field, settings) {
-  let titleField = null;
-  if (field) {
-    titleField = field.id;
-    if (!titleField) {
-      const { replies } = await batchUpdate(id, [createMetadataRequest(COLUMN_KEY, dimensionLocation(sheet.sheetId, 'COLUMNS', field.col))]);
-      titleField = createdMetadataId(replies[0]);
-    }
-  }
-  const value = JSON.stringify({ titleField });
+/** A field's ID, first creating one (as column metadata) if it doesn't have one yet. */
+async function ensureFieldId(id, sheet, field) {
+  if (field.id) return field.id;
+  const { replies } = await batchUpdate(id, [createMetadataRequest(COLUMN_KEY, dimensionLocation(sheet.sheetId, 'COLUMNS', field.col))]);
+  return createdMetadataId(replies[0]);
+}
+
+/** Save the sheet's settings, creating their metadata entry if there isn't one yet. */
+async function writeSettings(id, sheet, settings, { titleField, hiddenFields }) {
+  const value = JSON.stringify({ titleField, ...(hiddenFields.length && { hiddenFields }) });
   await batchUpdate(id, [
     settings.metadataId
       ? {
@@ -223,6 +223,26 @@ export async function setTitleField(id, sheet, field, settings) {
         }
       : createMetadataRequest(SETTINGS_KEY, { sheetId: sheet.sheetId }, value),
   ]);
+}
+
+/**
+ * Change the sheet's settings, keeping those not mentioned in `changes`: `titleField` (a Field or null; the
+ * field whose value names each record) and `hiddenFields` (Field[]; those hidden from the list view).
+ * Gives the fields involved IDs first if they don't have any yet.
+ */
+export async function setSheetSettings(id, sheet, settings, changes) {
+  const ids = new Map(); // so a field used twice gets one ID
+  const idOf = async (field) => {
+    if (!ids.has(field.col)) ids.set(field.col, await ensureFieldId(id, sheet, field));
+    return ids.get(field.col);
+  };
+  let { titleField, hiddenFields } = settings;
+  if ('titleField' in changes) titleField = changes.titleField ? await idOf(changes.titleField) : null;
+  if ('hiddenFields' in changes) {
+    hiddenFields = [];
+    for (const field of changes.hiddenFields) hiddenFields.push(await idOf(field));
+  }
+  await writeSettings(id, sheet, settings, { titleField, hiddenFields });
 }
 
 /** Append a row and give it an ID. Returns the new record's ID. */

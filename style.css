@@ -161,3 +161,16 @@ button.linklike {
   color: var(--pico-primary); text-decoration: underline; cursor: pointer; white-space: nowrap;
 }
 button.linklike:is(:hover, :focus-visible) { color: var(--pico-primary-hover); }
+
+/* ---- list view column menu ---- */
+th button.kebab { margin-left: 0; padding: 0; }
+.column-menu { margin: 0; padding: 0.5rem 0.75rem; border: var(--pico-border-width) solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); }
+/* A column heading's name wraps as needed; its menu button sits in a column of its own just after the name, vertically centered. */
+.column-heading { display: flex; align-items: center; gap: 0.25em; }
+.column-heading button.kebab { flex: none; }
+table.hidden-columns { width: auto; margin: 0; }
+/* Cells are padded like the other controls (and like a record view's values), so the first lines up with its label. */
+table.hidden-columns td { padding: var(--input-padding-y) var(--input-padding-x); }
+table.hidden-columns button.kebab { padding: 0; }
+/* A hidden column set to be shown on Save: struck through (its tooltip says why). */
+table.hidden-columns .will-show { color: var(--pico-muted-color); text-decoration: line-through; }

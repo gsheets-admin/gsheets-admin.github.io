@@ -21,7 +21,7 @@ export class LoadedSheet {
     spreadsheet,
     fields = [],
     records = [],
-    settings = { metadataId: null, titleField: null },
+    settings = { metadataId: null, titleField: null, hiddenFields: [] },
     headerRow = { rowIndex: 0, metadataId: null },
     detectedHeaderRowIndex = 0,
   }) {
@@ -89,6 +89,20 @@ export class LoadedSheet {
   /** The field whose value names each record, if the sheet has one set (see `sheets.setTitleField`). */
   get titleField() {
     return this.fields.find((f) => f.id && f.id === this.settings.titleField) ?? null;
+  }
+
+  /** The list view's columns: the fields not hidden, each with its index among all fields (`{ field, index }[]`). */
+  get listColumns() {
+    return this.fields.map((field, index) => ({ field, index })).filter(({ field }) => !this.isHidden(field));
+  }
+
+  /** The fields hidden from the list view. */
+  get hiddenFields() {
+    return this.fields.filter((f) => this.isHidden(f));
+  }
+
+  isHidden(field) {
+    return !!field.id && this.settings.hiddenFields.includes(field.id);
   }
 
   /** A record's name: its title field's value, or '' if there's no title field (or it's empty). */
