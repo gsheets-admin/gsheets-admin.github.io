@@ -94,9 +94,11 @@ nav.tabs a[aria-disabled='true']:hover { color: var(--pico-muted-color); }
 }
 
 /* ---- list table ---- */
+/* Pico stretches tables to the full width; size columns to their content instead, so hiding one does not widen the rest. */
+table.listing { width: auto; }
 table.listing td:not(.meta) { max-width: 20rem; }
 /* Listings' Row/Sheet number column: diminished, ahead of the actual content. */
-table.listing .meta { width: 1%; font-size: 0.875em; color: var(--pico-muted-color); white-space: nowrap; } /* width: shrink to fit */
+table.listing .meta { font-size: 0.875em; color: var(--pico-muted-color); white-space: nowrap; }
 /*
  * The row/sheet number column, reminiscent of Google Sheets' row headers: shaded, centered, with a
  * divider. (Selectors are long enough to outrank Pico's striped-row backgrounds.)
