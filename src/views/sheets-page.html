@@ -1,25 +1,5 @@
-<!-- ===== sheets page: the spreadsheet's sheets ===== -->
+<!-- ===== sheets page: the spreadsheet's sheets (a Lit component; see src/components/) ===== -->
 
 <template x-if="phase === 'ready' && !loadedSheet.sheet">
-  <section>
-    <p class="subtitle" x-text="`${loadedSheet.allSheets.length} ${loadedSheet.allSheets.length === 1 ? 'sheet' : 'sheets'}`"></p>
-    <div class="overflow-auto">
-      <table class="striped listing">
-        <thead>
-          <tr>
-            <th class="meta ordinal" aria-label="Sheet number" title="Sheet number in Google Sheets"></th>
-            <th>Name</th>
-          </tr>
-        </thead>
-        <tbody>
-          <template x-for="s in loadedSheet.allSheets" :key="s.sheetId">
-            <tr class="linked">
-              <td class="meta ordinal"><a :href="hashFor({ gid: String(s.sheetId) })" tabindex="-1" x-text="loadedSheet.sheetNumber(s)"></a></td>
-              <td><a :href="hashFor({ gid: String(s.sheetId) })" x-text="s.title"></a></td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  <sheets-page x-effect="$el.loadedSheet = loadedSheet; $el.spreadsheetId = navState.id"></sheets-page>
 </template>
