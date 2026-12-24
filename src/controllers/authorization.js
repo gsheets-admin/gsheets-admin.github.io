@@ -1,4 +1,4 @@
-import * as google from '../data/google.js';
+import * as google from '../data/google/index.js';
 import * as sheets from '../data/sheets/index.js';
 import { NavState } from '../lib/nav-state.js';
 

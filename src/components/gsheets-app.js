@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit';
 import { LightElement } from '../dom/light-element.js';
-import * as google from '../data/google.js';
+import * as google from '../data/google/index.js';
 import { SheetContents } from '../data/sheets/contents.js';
 import { NEW_RECORD, NavState } from '../lib/nav-state.js';
 import { hashFor, spreadsheetHash } from '../lib/links.js';
