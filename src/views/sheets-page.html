@@ -1,5 +1,0 @@
-<!-- ===== sheets page: the spreadsheet's sheets (a Lit component; see src/components/) ===== -->
-
-<template x-if="phase === 'ready' && !loadedSheet.sheet">
-  <sheets-page x-effect="$el.loadedSheet = loadedSheet; $el.spreadsheetId = navState.id"></sheets-page>
-</template>

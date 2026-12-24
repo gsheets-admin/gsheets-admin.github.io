@@ -1,9 +1,9 @@
-import { LitElement, html } from 'https://cdn.jsdelivr.net/npm/lit@3.3.1/+esm';
+import { LitElement, html } from 'lit';
 import { NavState } from '../nav-state.js';
 
 /**
- * A spreadsheet's list of sheets. Spike of a Lit component: it renders into the light DOM (so Pico and
- * style.css apply as usual), and is given its data as properties by the Alpine app that contains it.
+ * A spreadsheet's list of sheets. It renders into the light DOM (so Pico and
+ * style.css apply as usual), and is given its data as properties by the app that contains it.
  */
 export class SheetsPage extends LitElement {
   static properties = {

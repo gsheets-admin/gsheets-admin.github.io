@@ -9,43 +9,12 @@
     <link rel="stylesheet" href="style.css" />
     <script src="https://accounts.google.com/gsi/client" defer></script>
     <script src="https://apis.google.com/js/api.js" defer></script>
+    <script type="importmap">
+      { "imports": { "lit": "https://cdn.jsdelivr.net/npm/lit@3.3.1/+esm" } }
+    </script>
     <script type="module" src="src/app.js"></script>
   </head>
-  <body x-data="app" x-cloak>
-    <header class="container site-header">
-      <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin"><img src="images/gsheets-admin.svg" alt="" width="24" height="24" /></a>
-      <template x-if="phase === 'ready'">
-        <nav aria-label="breadcrumb">
-          <ul>
-            <template x-for="(c, i) in breadcrumbs" :key="i">
-              <li>
-                <template x-if="c.href"><a :href="c.href" x-text="c.label"></a></template>
-                <template x-if="!c.href"><span x-text="c.label"></span></template>
-              </li>
-            </template>
-          </ul>
-        </nav>
-      </template>
-      <!-- Off to the side in the page header, so it neither draws the eye nor shifts the page's content. -->
-      <small x-show="phase === 'ready' && loadedSheet.isStale" class="new-data" role="status">
-        Spreadsheet has been updated. <button type="button" class="linklike" :disabled="isRefreshing" @click="refresh()">Refresh</button>
-      </small>
-    </header>
-
-    <main class="container">
-      <!-- Each placeholder is replaced with src/views/<name>.html before the app starts (see src/views/include.js). -->
-      <div data-include="status"></div>
-      <div data-include="page-title"></div>
-
-      <p x-show="successMessage" class="notice" x-text="successMessage"></p>
-
-      <div data-include="sheets-page"></div>
-      <div data-include="list-view"></div>
-      <div data-include="record"></div>
-    </main>
-
-    <footer class="container site-footer">
-      <small><a href="https://github.com/gsheets-admin/gsheets-admin.github.io" target="_blank" rel="noopener">gsheets-admin on GitHub</a></small>
-    </footer>
+  <body>
+    <gsheets-app></gsheets-app>
   </body>
 </html>

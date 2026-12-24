@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from 'https://cdn.jsdelivr.net/npm/lit@3.3.1/+esm';
+import { LitElement, html, nothing } from 'lit';
 import { placePopover } from '../popover.js';
 
 /**
@@ -57,6 +57,7 @@ export class SheetSettings extends LitElement {
     const { fields } = this.loadedSheet;
     this.dispatchEvent(
       new CustomEvent('save', {
+        bubbles: true,
         detail: {
           headerRowIndex,
           titleField: fields.find((f) => String(f.col) === this.titleFieldInput) ?? null,
