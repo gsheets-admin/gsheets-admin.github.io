@@ -8,6 +8,7 @@ import sheetSettings from './app/sheet-settings.js';
 import records from './app/records.js';
 import links from './app/links.js';
 import './components/sheets-page.js';
+import './components/sheet-settings.js';
 
 // How often to check whether the spreadsheet has changed (see `checkForNewData`).
 const POLL_INTERVAL_MS = 10_000;
@@ -88,7 +89,6 @@ Alpine.data('app', () => compose(sheetSettings, records, links, {
       }
       const fieldsChanged = next.fields.length !== this.loadedSheet.fields.length;
       this.loadedSheet = next;
-      this.resetSettingsInputs();
       if (fieldsChanged) this.resetNewRecordValues(); // otherwise keep any half-filled new record form
     } catch (e) {
       this.showError(e);
@@ -164,7 +164,6 @@ Alpine.data('app', () => compose(sheetSettings, records, links, {
     this.phase = 'loading';
     try {
       this.loadedSheet = await LoadedSheet.load(this.navState);
-      this.resetSettingsInputs();
       this.phase = 'ready';
     } catch (e) {
       // With the drive.file scope, a file the user hasn't picked for this app looks nonexistent.
@@ -227,7 +226,6 @@ Alpine.data('app', () => compose(sheetSettings, records, links, {
     try {
       const nextHash = await write();
       this.loadedSheet = await this.loadedSheet.reload();
-      this.resetSettingsInputs();
       this.replaceUrlHash(nextHash);
       this.resetNewRecordValues();
       this.successMessage = successMessage;

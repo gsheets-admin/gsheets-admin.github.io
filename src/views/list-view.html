@@ -7,7 +7,7 @@
       <input type="search" placeholder="Search" aria-label="Search records" x-model="navState.searchQuery" @input="syncSearchQueryToUrl()" />
       <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
     </div>
-    <div data-include="sheet-settings"></div>
+    <sheet-settings x-effect="$el.loadedSheet = loadedSheet; $el.isSaving = isSaving" @save="saveSettings($event.detail)"></sheet-settings>
     <div id="column-menu" class="column-menu" popover>
       <button type="button" class="linklike" :disabled="isSaving" @click="hideMenuColumn()">Hide column in list view</button>
     </div>
