@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
-import { placePopover } from '../popover.js';
+import { placePopover } from '../dom/popover.js';
 
 /**
  * The sheet settings popover (opened by a button elsewhere that targets `#sheet-settings`). Renders into

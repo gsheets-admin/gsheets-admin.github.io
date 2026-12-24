@@ -3,7 +3,7 @@
 
 // `config.js` is generated at deploy time (or copied from config.template.js for local development),
 // so it may be missing; the app then shows a "not configured" message instead of failing to load.
-const config = await import('../config.js').then((m) => m.default, () => null);
+const config = await import('../../config.js').then((m) => m.default, () => null);
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 

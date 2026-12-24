@@ -1,6 +1,6 @@
-import * as google from '../google.js';
-import * as sheets from '../sheets.js';
-import { NavState } from '../nav-state.js';
+import * as google from '../data/google.js';
+import * as sheets from '../data/sheets.js';
+import { NavState } from '../lib/nav-state.js';
 
 /**
  * Signing in and choosing spreadsheets, for the app (the `host`). Uses the host's `navState`,

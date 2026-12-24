@@ -1,6 +1,6 @@
 import { LitElement, html } from 'lit';
-import { hashFor, rowUrl, sheetUrl, spreadsheetHash, spreadsheetUrl } from '../links.js';
-import { placePopover } from '../popover.js';
+import { hashFor, rowUrl, sheetUrl, spreadsheetHash, spreadsheetUrl } from '../lib/links.js';
+import { placePopover } from '../dom/popover.js';
 
 /** The page's heading: the name of the spreadsheet, sheet or record being shown, with links to it. */
 export class PageTitle extends LitElement {

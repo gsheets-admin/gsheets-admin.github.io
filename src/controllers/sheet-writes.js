@@ -1,6 +1,6 @@
-import * as sheets from '../sheets.js';
-import { NEW_RECORD } from '../nav-state.js';
-import { hashFor } from '../links.js';
+import * as sheets from '../data/sheets.js';
+import { NEW_RECORD } from '../lib/nav-state.js';
+import { hashFor } from '../lib/links.js';
 
 /**
  * Writes to the open sheet, for the app (the `host`): each re-fetches the data and goes to the page that

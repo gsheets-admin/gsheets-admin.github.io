@@ -1,8 +1,8 @@
 import { LitElement, html, nothing } from 'lit';
-import * as google from '../google.js';
-import { LoadedSheet } from '../loaded-sheet.js';
-import { NEW_RECORD, NavState } from '../nav-state.js';
-import { hashFor, spreadsheetHash } from '../links.js';
+import * as google from '../data/google.js';
+import { LoadedSheet } from '../data/loaded-sheet.js';
+import { NEW_RECORD, NavState } from '../lib/nav-state.js';
+import { hashFor, spreadsheetHash } from '../lib/links.js';
 import { Authorization } from '../controllers/authorization.js';
 import { NewDataWatcher } from '../controllers/new-data-watcher.js';
 import { SheetWrites } from '../controllers/sheet-writes.js';

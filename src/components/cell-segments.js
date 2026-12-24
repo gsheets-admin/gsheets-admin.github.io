@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit';
-import { cellLinkHref } from '../links.js';
+import { cellLinkHref } from '../lib/links.js';
 
 /**
  * A cell's text as spans, those with a link (that `cellLinkHref` allows) as links opening in a new tab.

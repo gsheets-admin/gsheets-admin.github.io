@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit';
-import { hashFor } from '../links.js';
+import { hashFor } from '../lib/links.js';
 import { cellSegments } from './cell-segments.js';
 
 /** A record's read-only page: its View / Edit tabs and its fields. */

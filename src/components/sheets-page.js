@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit';
-import { NavState } from '../nav-state.js';
+import { NavState } from '../lib/nav-state.js';
 
 /**
  * A spreadsheet's list of sheets. It renders into the light DOM (so Pico and

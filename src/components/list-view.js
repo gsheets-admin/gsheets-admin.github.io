@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit';
-import { NEW_RECORD } from '../nav-state.js';
-import { hashFor, hasLinks } from '../links.js';
-import { placePopover } from '../popover.js';
+import { NEW_RECORD } from '../lib/nav-state.js';
+import { hashFor, hasLinks } from '../lib/links.js';
+import { placePopover } from '../dom/popover.js';
 import { cellSegments } from './cell-segments.js';
 import './sheet-settings.js';
 
