@@ -147,7 +147,7 @@ export class GsheetsApp extends LitElement {
     }
   }
 
-  /** Fill the landing page's recent-files list, if signed in. It's optional, so failures just leave it empty. */
+  /** Show an error: the sign-in screen if the token has expired (401), otherwise the error screen. */
   showError(e) {
     console.error(e);
     if (e.status === 401) return (this.phase = 'needs-sign-in');
