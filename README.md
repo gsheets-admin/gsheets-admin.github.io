@@ -1,4 +1,4 @@
-# gsheets-admin
+# <img src="images/gsheets-admin.svg" width="20"></img>  gsheets-admin 
 
 Automatic no-backend low-config Google-Sheets-backed [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete) UIs
 
