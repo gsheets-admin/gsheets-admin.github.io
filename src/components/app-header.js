@@ -18,7 +18,7 @@ export class AppHeader extends LightElement {
       <header class="container site-header">
         <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin">
           <img src="images/gsheets-admin.svg" alt="" width="24" height="24" />
-          ${this.breadcrumbs ? nothing : html`<strong>gsheets-admin</strong>`}
+          ${this.breadcrumbs ? nothing : html`<h1 class="site-name">gsheets-admin</h1>`}
         </a>
         ${this.breadcrumbs
           ? html`
