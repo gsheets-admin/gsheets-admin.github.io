@@ -1,18 +1,15 @@
-import { LitElement, html, nothing } from 'lit';
+import { html, nothing } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 
 /**
  * Where to open a spreadsheet: from Google Drive's picker, a pasted URL, or the recent list. Emits
  * `choose-spreadsheet`, and `open-url` with the pasted text as its detail.
  */
-export class LandingPage extends LitElement {
+export class LandingPage extends LightElement {
   static properties = {
     recentSpreadsheets: { attribute: false }, // { name, hash }[]
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   chooseSpreadsheet() {
     emit(this, 'choose-spreadsheet');

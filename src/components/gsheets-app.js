@@ -1,4 +1,5 @@
-import { LitElement, html, nothing } from 'lit';
+import { html, nothing } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import * as google from '../data/google.js';
 import { SheetContents } from '../data/sheet-contents.js';
 import { NEW_RECORD, NavState } from '../lib/nav-state.js';
@@ -20,7 +21,7 @@ import './record-pages.js';
  * the user did with events, and controllers (see ../controllers/) do the rest of the work on its state.
  * Renders into the light DOM, so the page's CSS applies.
  */
-export class GsheetsApp extends LitElement {
+export class GsheetsApp extends LightElement {
   static properties = {
     // The URL hash's state. Replaced on navigation, and when the search box changes.
     navState: { state: true },
@@ -62,10 +63,6 @@ export class GsheetsApp extends LitElement {
     this.addEventListener('choose-spreadsheet', () => this.authorization.chooseSpreadsheet());
     this.addEventListener('refresh', () => this.newData.refresh());
     this.addEventListener('open-url', (e) => (location.hash = NavState.fromGoogleSheetsUrl(e.detail).toString()));
-  }
-
-  createRenderRoot() {
-    return this;
   }
 
   async connectedCallback() {

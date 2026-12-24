@@ -1,19 +1,16 @@
-import { LitElement, html } from 'lit';
+import { html } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { sheetHash } from '../lib/links.js';
 
 /**
  * A spreadsheet's list of sheets. It renders into the light DOM (so Pico and
  * style.css apply as usual), and is given its data as properties by the app that contains it.
  */
-export class SheetsPage extends LitElement {
+export class SheetsPage extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     spreadsheetId: {},
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   sheetHash(sheet) {
     return sheetHash(this.spreadsheetId, String(sheet.sheetId));

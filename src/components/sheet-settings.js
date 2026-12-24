@@ -1,4 +1,5 @@
-import { LitElement, html, nothing } from 'lit';
+import { html, nothing } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 import { placePopover } from '../dom/popover.js';
 
@@ -8,7 +9,7 @@ import { placePopover } from '../dom/popover.js';
  * form is submitted with a `save` event whose detail is `{ headerRowIndex, titleField, hiddenFields }` plus
  * `headerChanged`, `titleChanged` and `hiddenChanged` flags.
  */
-export class SheetSettings extends LitElement {
+export class SheetSettings extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     isSaving: { type: Boolean },
@@ -18,10 +19,6 @@ export class SheetSettings extends LitElement {
     hiddenColumnsInput: { state: true }, // the fields to hide, as `String(col)`s
     menuField: { state: true }, // the hidden field whose menu is open
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   willUpdate(changed) {
     if (changed.has('sheetContents') && this.sheetContents) this.resetInputs();

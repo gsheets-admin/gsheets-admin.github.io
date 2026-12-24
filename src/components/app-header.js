@@ -1,20 +1,17 @@
-import { LitElement, html, nothing } from 'lit';
+import { html, nothing } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 
 /**
  * The site header: the brand link, breadcrumbs (when a spreadsheet is open) and the prompt to refresh when
  * the spreadsheet has changed elsewhere. Emits `refresh`.
  */
-export class AppHeader extends LitElement {
+export class AppHeader extends LightElement {
   static properties = {
     breadcrumbs: { attribute: false }, // { label, href? }[], or null on pages outside a spreadsheet
     isStale: { type: Boolean },
     isRefreshing: { type: Boolean },
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   render() {
     return html`

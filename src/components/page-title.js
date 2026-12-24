@@ -1,18 +1,15 @@
-import { LitElement, html } from 'lit';
+import { html } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { hashFor, rowUrl, sheetUrl, spreadsheetHash, spreadsheetUrl } from '../lib/links.js';
 import { placePopover } from '../dom/popover.js';
 
 /** The page's heading: the name of the spreadsheet, sheet or record being shown, with links to it. */
-export class PageTitle extends LitElement {
+export class PageTitle extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     currentRecord: { attribute: false }, // the record being shown, if any
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   /**
    * A page's name, then its type, a permalink and a link to it in Google Sheets (`sheetsLabel` names it

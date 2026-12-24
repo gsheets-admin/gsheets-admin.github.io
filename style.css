@@ -181,6 +181,3 @@ table.hidden-columns td { padding: var(--input-padding-y) var(--input-padding-x)
 table.hidden-columns button.kebab { padding: 0; }
 /* A hidden column set to be shown on Save: struck through (its tooltip says why). */
 table.hidden-columns .will-show { color: var(--pico-muted-color); text-decoration: line-through; }
-
-/* The app's components are custom elements (inline by default) that just wrap their content. */
-:is(gsheets-app, landing-page, page-title, sheets-page, list-view, sheet-settings, record-view, new-record-form) { display: block; }

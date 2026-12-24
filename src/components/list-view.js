@@ -1,4 +1,5 @@
-import { LitElement, html, nothing } from 'lit';
+import { html, nothing } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 import { NEW_RECORD } from '../lib/nav-state.js';
 import { hashFor, hasLinks } from '../lib/links.js';
@@ -10,17 +11,13 @@ import './sheet-settings.js';
  * A sheet's records, with a search box, the sheet settings and a column menu. Emits `search` (the query as
  * its detail) and `hide-column` (a field); the sheet settings' `save` event bubbles through it.
  */
-export class ListView extends LitElement {
+export class ListView extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     isSaving: { type: Boolean },
     menuField: { state: true }, // the field whose column heading menu is open
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   search(e) {
     emit(this, 'search', e.target.value);

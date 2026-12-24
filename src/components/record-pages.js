@@ -1,19 +1,16 @@
-import { LitElement, html } from 'lit';
+import { html } from 'lit';
+import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 import { hashFor } from '../lib/links.js';
 import { cellSegments } from './cell-segments.js';
 
 /** A record's read-only page: its View / Edit tabs and its fields. */
-export class RecordView extends LitElement {
+export class RecordView extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     record: { attribute: false },
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   render() {
     const { sheetContents, navState, record } = this;
@@ -45,7 +42,7 @@ customElements.define('record-view', RecordView);
  * The new record form, laid out like the view. Emits `create-record` with `{ values, addAnother }`. Its inputs
  * start blank, and go blank again whenever `resetKey` changes.
  */
-export class NewRecordForm extends LitElement {
+export class NewRecordForm extends LightElement {
   static properties = {
     sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
@@ -53,10 +50,6 @@ export class NewRecordForm extends LitElement {
     resetKey: {},
     values: { state: true }, // string[], parallel to the sheet's fields
   };
-
-  createRenderRoot() {
-    return this;
-  }
 
   willUpdate(changed) {
     if (changed.has('resetKey') || !this.values) {
