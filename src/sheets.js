@@ -48,6 +48,16 @@ export function getSpreadsheet(id) {
   return request('GET', `${API}/${id}?fields=${encodeURIComponent(fields)}`);
 }
 
+/**
+ * The spreadsheet file's version: a number (as a string) that Drive increases whenever the file changes
+ * in any way, including edits made in Google Sheets. It's a cheap way to check whether anything changed,
+ * as the Sheets API has no way to ask for just what changed.
+ */
+export async function getVersion(id) {
+  const res = await request('GET', `https://www.googleapis.com/drive/v3/files/${id}?fields=version`);
+  return res.version;
+}
+
 const HEADER_SCAN_ROWS = 10;
 
 /**
@@ -120,7 +130,7 @@ const findMetadata = (entries, key) => entries?.developerMetadata?.find((m) => m
 
 /** @typedef {{ rowIndex: number, metadataId: string }} HeaderRow */
 
-/** @returns {Promise<{ fields: Field[], records: Record[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }>} */
+/** @returns {Promise<{ fields: Field[], records: Record[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number, wroteIds: boolean }>} (wroteIds: whether loading changed the sheet, by tagging rows with IDs) */
 export async function loadRecords(id, sheet) {
   const metadataFields = 'developerMetadata(metadataId,metadataKey)';
   const mask =
@@ -154,7 +164,7 @@ export async function loadRecords(id, sheet) {
     records.push({ id: meta && String(meta.metadataId), rowIndex, cells });
   }
 
-  await assignIds(id, sheet.sheetId, headerRow, records.filter((r) => !r.id));
+  const wroteIds = await assignIds(id, sheet.sheetId, headerRow, records.filter((r) => !r.id));
 
   const settingsMeta = findMetadata(res.sheets[0], SETTINGS_KEY);
   const storedSettings = settingsMeta ? JSON.parse(settingsMeta.metadataValue || '{}') : {};
@@ -163,7 +173,7 @@ export async function loadRecords(id, sheet) {
     titleField: storedSettings.titleField ?? null,
     hiddenFields: storedSettings.hiddenFields ?? [],
   };
-  return { fields, records: records.map((r) => new Record(r)), settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows) };
+  return { fields, records: records.map((r) => new Record(r)), settings, headerRow, detectedHeaderRowIndex: detectHeaderRow(rows), wroteIds };
 }
 
 const batchUpdate = (id, requests) => request('POST', `${API}/${id}:batchUpdate`, { requests });
@@ -180,16 +190,17 @@ const rowMetadataRequest = (sheetId, rowIndex) => createMetadataRequest(ROW_KEY,
 const headerMetadataRequest = (sheetId, rowIndex) => createMetadataRequest(HEADER_KEY, dimensionLocation(sheetId, 'ROWS', rowIndex));
 const createdMetadataId = (reply) => String(reply.createDeveloperMetadata.developerMetadata.metadataId);
 
-/** Tag the header row (if it isn't yet) and the given records' rows with metadata, in one request. */
+/** Tag the header row (if it isn't yet) and the given records' rows with metadata, in one request. Returns whether it wrote anything. */
 async function assignIds(id, sheetId, headerRow, records) {
   const requests = [];
   if (!headerRow.metadataId) requests.push(headerMetadataRequest(sheetId, headerRow.rowIndex));
   const tagsHeader = requests.length;
   requests.push(...records.map((r) => rowMetadataRequest(sheetId, r.rowIndex)));
-  if (!requests.length) return;
+  if (!requests.length) return false;
   const { replies } = await batchUpdate(id, requests);
   if (tagsHeader) headerRow.metadataId = createdMetadataId(replies[0]);
   records.forEach((r, i) => (r.id = createdMetadataId(replies[tagsHeader + i])));
+  return true;
 }
 
 /** Make the sheet's row at `rowIndex` its header row, replacing the previous one's tag. */

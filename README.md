@@ -76,6 +76,7 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 - ⬜ Multi-line text fields: the new record form uses single-line inputs, which drop line breaks. Use a `<textarea>` for those.
 - ⬜ Customization & configuration stored in spreadsheet-level developer metadata (e.g. which columns show in the list, labels)
 - ⬜ Read-only mode for spreadsheets the user can view but not edit (row IDs are currently assigned on load, which needs edit access)
+- ✅ Polls Drive's cheap file `version` every 10s (while the tab is visible) and, if the spreadsheet changed elsewhere, shows a small "Refresh" prompt in the page header rather than reloading on its own; the app's own writes don't trigger it
 - ⬜ Conflict detection when a row changed in Sheets since it was loaded
 - ⬜ Warn before leaving an edit form with unsaved changes
 - ⬜ "Last edited" time on the record view page. Sheets' per-cell edit history has no public API (Drive revisions and Drive Activity are file-level only), so record the time when this app saves a record, in the row's developer metadata, and label it as "last edited in gsheets-admin", since edits made directly in Sheets won't update it. Full coverage would need an Apps Script `onEdit` trigger installed in each spreadsheet.

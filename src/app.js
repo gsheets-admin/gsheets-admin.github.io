@@ -4,6 +4,9 @@ import * as sheets from './sheets.js';
 import { LoadedSheet } from './loaded-sheet.js';
 import { NEW_RECORD, NavState } from './nav-state.js';
 
+// How often to check whether the spreadsheet has changed (see `checkForNewData`).
+const POLL_INTERVAL_MS = 10_000;
+
 Alpine.data('app', () => ({
   // ---- state mirrored from the URL hash ----
   // Replaced on navigation; `searchQuery` is also edited in place by the search box (and copied back to the URL).
@@ -26,6 +29,7 @@ Alpine.data('app', () => ({
   // ---- user input ----
   newRecordValues: [], // the new record form's values: string[], parallel to `fields`
   isSaving: false,
+  isRefreshing: false,
 
   async init() {
     // Tab title: the open spreadsheet's name, or just the app name when none is open.
@@ -40,7 +44,48 @@ Alpine.data('app', () => ({
     } catch (e) {
       return this.showError(e);
     }
+    setInterval(() => this.checkForNewData(), POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', () => this.checkForNewData());
     this.syncWithUrlHash();
+  },
+
+  // ---- new data from elsewhere ----
+
+  /**
+   * Ask Drive whether the spreadsheet has changed since it was loaded (a cheap request, unlike loading
+   * it), and if so set `loadedSheet.isStale`, which shows a prompt to refresh. Doesn't check while the tab
+   * is hidden, while saving, or once it already knows there's new data; errors are ignored (an expired
+   * token will surface when the user next does something).
+   */
+  async checkForNewData() {
+    const loaded = this.loadedSheet;
+    if (document.hidden || this.phase !== 'ready' || !loaded || loaded.isStale || this.isSaving || this.isRefreshing || !google.hasToken()) return;
+    try {
+      const version = await sheets.getVersion(loaded.navState.id);
+      if (loaded === this.loadedSheet && !this.isSaving) loaded.latestVersion = version;
+    } catch (e) {
+      console.warn('Checking for new data failed', e);
+    }
+  },
+
+  /** Load the page's data again, on request. Only dismisses the prompt if nothing the app shows has changed. */
+  async refresh() {
+    this.isRefreshing = true;
+    try {
+      const next = await this.loadedSheet.reload();
+      if (this.loadedSheet.hasSameData(next)) {
+        Object.assign(this.loadedSheet, { version: next.version, latestVersion: next.version });
+        return;
+      }
+      const fieldsChanged = next.fields.length !== this.loadedSheet.fields.length;
+      this.loadedSheet = next;
+      this.resetSettingsInputs();
+      if (fieldsChanged) this.resetNewRecordValues(); // otherwise keep any half-filled new record form
+    } catch (e) {
+      this.showError(e);
+    } finally {
+      this.isRefreshing = false;
+    }
   },
 
   // ---- navigation ----

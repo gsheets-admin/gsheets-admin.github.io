@@ -77,6 +77,7 @@ export class FakeSheetsApi {
     this.#spreadsheets.set(id, {
       title,
       granted,
+      version: 1, // Drive's file version, increased by every change
       grantedAt: granted ? ++this.#lastGrantedAt : null,
       sheets: sheets.map((s) => ({
         sheetId: s.sheetId,
@@ -112,7 +113,21 @@ export class FakeSheetsApi {
 
   /** Simulate someone inserting a row in Google Sheets' own UI. */
   insertRow(id, sheetTitle, rowIndex, values) {
-    this.#sheetByTitle(this.#spreadsheet(id), sheetTitle).rows.splice(rowIndex, 0, this.#newRow(values));
+    const ss = this.#spreadsheet(id);
+    this.#sheetByTitle(ss, sheetTitle).rows.splice(rowIndex, 0, this.#newRow(values));
+    ss.version++;
+  }
+
+  /** Simulate someone renaming the spreadsheet in Google Sheets' own UI. */
+  renameSpreadsheet(id, title) {
+    const ss = this.#spreadsheet(id);
+    ss.title = title;
+    ss.version++;
+  }
+
+  /** Simulate a change in Google Sheets that doesn't affect anything the app shows. */
+  touch(id) {
+    this.#spreadsheet(id).version++;
   }
 
   /** Simulate the access token expiring: the app's current token stops working. */
@@ -163,6 +178,8 @@ export class FakeSheetsApi {
   #dispatch(method, url, body) {
     if (url.hostname === 'www.googleapis.com') {
       if (method === 'GET' && url.pathname === '/drive/v3/files') return this.#listFiles(url.searchParams);
+      const file = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
+      if (method === 'GET' && file && url.searchParams.get('fields') === 'version') return { version: String(this.#spreadsheet(file[1]).version) };
       throw new HttpError(501, `Fake Drive API doesn't implement ${method} ${url.pathname}`);
     }
     const rest = decodeURIComponent(url.pathname).slice(BASE_PATH.length);
@@ -172,9 +189,9 @@ export class FakeSheetsApi {
     if (method === 'GET' && suffix === '') {
       return url.searchParams.has('ranges') ? this.#getGrid(ss, url.searchParams.get('ranges')) : this.#getProperties(id, ss);
     }
-    if (method === 'POST' && suffix === ':batchUpdate') return this.#batchUpdate(ss, body);
+    if (method === 'POST' && suffix === ':batchUpdate') return this.#changed(ss, this.#batchUpdate(ss, body));
     const append = suffix.match(/^\/values\/(.+):append$/);
-    if (method === 'POST' && append) return this.#append(ss, parseRange(append[1]), url.searchParams, body);
+    if (method === 'POST' && append) return this.#changed(ss, this.#append(ss, parseRange(append[1]), url.searchParams, body));
 
     throw new HttpError(501, `Fake Sheets API doesn't implement ${method} ${url.pathname}`);
   }
@@ -329,6 +346,12 @@ export class FakeSheetsApi {
   }
 
   // ---- internals ----
+
+  /** Note that a write changed the spreadsheet (so Drive's version increases), passing through its response. */
+  #changed(ss, response) {
+    ss.version++;
+    return response;
+  }
 
   #allMetadata(ss) {
     return ss.sheets.flatMap((sheet) => [...sheet.metadata, ...sheet.columnMetadata.flat(), ...sheet.rows.flatMap((r) => r.metadata)]);

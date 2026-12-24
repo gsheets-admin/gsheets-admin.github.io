@@ -26,6 +26,10 @@
           </ul>
         </nav>
       </template>
+      <!-- Off to the side in the page header, so it neither draws the eye nor shifts the page's content. -->
+      <small x-show="phase === 'ready' && loadedSheet.isStale" class="new-data" role="status">
+        Spreadsheet has been updated. <button type="button" class="linklike" :disabled="isRefreshing" @click="refresh()">Refresh</button>
+      </small>
     </header>
 
     <main class="container">

@@ -623,3 +623,84 @@ test.describe('links', () => {
     await expect(notes.last()).toHaveAttribute('href', folder);
   });
 });
+
+test.describe('new data from elsewhere', () => {
+  const POLL_MS = 10_000;
+  const banner = (page) => page.getByText('Spreadsheet has been updated.');
+
+  test('offers a refresh when the spreadsheet changed, and loads the new data on request', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.clock.install();
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.clock.runFor(POLL_MS);
+    await expect(banner(page)).toBeHidden();
+
+    sheetsApi.insertRow(ID, 'People', 1, ['Zed', '', 'zed@example.com', '1']);
+    await expect(listRows(page)).toHaveCount(3); // not applied on its own
+    await page.clock.runFor(POLL_MS);
+    await expect(banner(page)).toBeVisible();
+    await expect(listRows(page)).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+    await expect(listRows(page)).toHaveCount(4);
+    await expect(banner(page)).toBeHidden();
+  });
+
+  test("doesn't flag the app's own writes", async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.clock.install();
+    await openApp(page, `#/${ID}/0/new`);
+    await page.getByLabel('Name', { exact: true }).fill('Dave');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page.getByText('Record created.')).toBeVisible();
+
+    await page.clock.runFor(POLL_MS * 2);
+
+    await expect(banner(page)).toBeHidden();
+  });
+
+  test('just dismisses the prompt when a refresh finds nothing different', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.clock.install();
+    await openApp(page);
+    await expect(listRows(page)).toHaveCount(3);
+
+    sheetsApi.touch(ID); // e.g. a change to another sheet's formatting
+    await page.clock.runFor(POLL_MS);
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+    await expect(banner(page)).toBeHidden();
+    await expect(listRows(page)).toHaveCount(3);
+  });
+
+  test('picks up a renamed spreadsheet too', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.clock.install();
+    await openApp(page);
+    await expect(page.getByRole('navigation', { name: 'breadcrumb' })).toContainText('Team Roster');
+
+    sheetsApi.renameSpreadsheet(ID, 'Renamed Roster');
+    await page.clock.runFor(POLL_MS);
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+    await expect(page.getByRole('navigation', { name: 'breadcrumb' })).toContainText('Renamed Roster');
+    await expect(banner(page)).toBeHidden();
+  });
+
+  test('keeps a half-filled new record form when refreshing', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await page.clock.install();
+    await openApp(page, `#/${ID}/0/new`);
+    await page.getByLabel('Name', { exact: true }).fill('Dave');
+
+    sheetsApi.insertRow(ID, 'People', 1, ['Zed', '', 'zed@example.com', '1']);
+    await page.clock.runFor(POLL_MS);
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+    await expect(banner(page)).toBeHidden();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Dave');
+  });
+});

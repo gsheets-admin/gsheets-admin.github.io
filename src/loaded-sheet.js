@@ -15,6 +15,8 @@ export class LoadedSheet {
   settings; // the sheet's settings, stored in its developer metadata: sheets.SheetSettings
   headerRow; // which row of the sheet holds the field names: sheets.HeaderRow
   detectedHeaderRowIndex; // what header row detection picks for the sheet, ignoring any saved choice
+  version; // the spreadsheet's Drive version (see sheets.getVersion()) when this was loaded, or null if unknown
+  latestVersion; // the newest version seen since (by polling); differs from `version` if the spreadsheet has changed
 
   constructor({
     navState,
@@ -24,6 +26,7 @@ export class LoadedSheet {
     settings = { metadataId: null, titleField: null, hiddenFields: [] },
     headerRow = { rowIndex: 0, metadataId: null },
     detectedHeaderRowIndex = 0,
+    version = null,
   }) {
     if (!(navState instanceof NavState) || !navState.id) throw new TypeError('LoadedSheet: navState must be a NavState with an id');
     if (typeof spreadsheet?.properties?.title !== 'string' || !Array.isArray(spreadsheet.sheets)) {
@@ -48,15 +51,18 @@ export class LoadedSheet {
     }
     if (new Set(records.map((r) => r.id)).size !== records.length) throw new Error('LoadedSheet: record IDs must be unique');
 
-    Object.assign(this, { fields, records, settings, headerRow, detectedHeaderRowIndex });
+    Object.assign(this, { fields, records, settings, headerRow, detectedHeaderRowIndex, version, latestVersion: version });
   }
 
   /** Load the page's spreadsheet and (if `navState` has a `gid`) sheet. Pass `spreadsheet` to reuse already-loaded properties. */
   static async load(navState, spreadsheet = null) {
+    // The version is read first, so a change made while loading shows up as newer than what was loaded.
+    let version = await sheets.getVersion(navState.id);
     spreadsheet ??= await sheets.getSpreadsheet(navState.id);
     const sheet = LoadedSheet.findSheet(spreadsheet, navState.gid);
-    const sheetData = sheet ? await sheets.loadRecords(navState.id, sheet) : {};
-    return new LoadedSheet({ navState, spreadsheet, ...sheetData });
+    const { wroteIds, ...sheetData } = sheet ? await sheets.loadRecords(navState.id, sheet) : {};
+    if (wroteIds) version = await sheets.getVersion(navState.id); // that was our own change
+    return new LoadedSheet({ navState, spreadsheet, version, ...sheetData });
   }
 
   /** The properties of the spreadsheet's sheet with ID `gid` (null if `gid` is). Throws if there's no such sheet. */
@@ -67,9 +73,27 @@ export class LoadedSheet {
     return sheet;
   }
 
-  /** Load the sheet's data again (e.g. after a write), keeping the spreadsheet's properties. */
-  reload() {
-    return LoadedSheet.load(this.navState, this.spreadsheet);
+  /**
+   * Load everything again (e.g. after a write or when the spreadsheet changed elsewhere), including the
+   * spreadsheet's properties, since its title and tabs may have changed. Records that haven't changed
+   * are the same objects as in this one.
+   */
+  async reload() {
+    const next = await LoadedSheet.load(this.navState);
+    const old = new Map(this.records.map((r) => [r.id, r]));
+    next.records = next.records.map((r) => (old.get(r.id)?.equals(r) ? old.get(r.id) : r));
+    return next;
+  }
+
+  /** Whether the spreadsheet is known to have changed since this was loaded. */
+  get isStale() {
+    return this.latestVersion !== this.version;
+  }
+
+  /** Whether `other` (another load of the same sheet) has the same data as this, ignoring versions. */
+  hasSameData(other) {
+    const data = (l) => JSON.stringify([l.spreadsheet, l.fields, l.settings, l.headerRow, l.detectedHeaderRowIndex, l.records]);
+    return data(this) === data(other);
   }
 
   get title() {

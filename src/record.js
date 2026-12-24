@@ -18,6 +18,11 @@ export class Record {
     Object.assign(this, { id, rowIndex, cells });
   }
 
+  /** Whether `other` is the same record in the same place with the same cells. */
+  equals(other) {
+    return this.id === other.id && this.rowIndex === other.rowIndex && JSON.stringify(this.cells) === JSON.stringify(other.cells);
+  }
+
   /** Whether any cell contains `query`, ignoring case and surrounding whitespace. An empty query matches everything. */
   matches(query) {
     const q = query.trim().toLowerCase();
