@@ -1,4 +1,5 @@
 import { LitElement, html } from 'lit';
+import { emit } from '../dom/events.js';
 import { hashFor } from '../lib/links.js';
 import { cellSegments } from './cell-segments.js';
 
@@ -66,7 +67,7 @@ export class NewRecordForm extends LitElement {
   submit(e) {
     e.preventDefault();
     const addAnother = e.submitter?.value === 'add-another';
-    this.dispatchEvent(new CustomEvent('create-record', { bubbles: true, detail: { values: this.values, addAnother } }));
+    emit(this, 'create-record', { values: this.values, addAnother });
   }
 
   render() {

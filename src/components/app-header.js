@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { emit } from '../dom/events.js';
 
 /**
  * The site header: the brand link, breadcrumbs (when a spreadsheet is open) and the prompt to refresh when
@@ -33,7 +34,7 @@ export class AppHeader extends LitElement {
           ? html`
               <small class="new-data" role="status">
                 Spreadsheet has been updated.
-                <button type="button" class="linklike" ?disabled=${this.isRefreshing} @click=${() => this.dispatchEvent(new CustomEvent('refresh', { bubbles: true }))}>Refresh</button>
+                <button type="button" class="linklike" ?disabled=${this.isRefreshing} @click=${() => emit(this, 'refresh')}>Refresh</button>
               </small>
             `
           : nothing}

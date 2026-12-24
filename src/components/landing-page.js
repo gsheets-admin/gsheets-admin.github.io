@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { emit } from '../dom/events.js';
 
 /**
  * Where to open a spreadsheet: from Google Drive's picker, a pasted URL, or the recent list. Emits
@@ -14,12 +15,12 @@ export class LandingPage extends LitElement {
   }
 
   chooseSpreadsheet() {
-    this.dispatchEvent(new CustomEvent('choose-spreadsheet', { bubbles: true }));
+    emit(this, 'choose-spreadsheet');
   }
 
   openUrl(e) {
     e.preventDefault();
-    this.dispatchEvent(new CustomEvent('open-url', { bubbles: true, detail: this.querySelector('input').value }));
+    emit(this, 'open-url', this.querySelector('input').value);
   }
 
   render() {

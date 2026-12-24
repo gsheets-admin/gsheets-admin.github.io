@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { emit } from '../dom/events.js';
 import { NEW_RECORD } from '../lib/nav-state.js';
 import { hashFor, hasLinks } from '../lib/links.js';
 import { placePopover } from '../dom/popover.js';
@@ -22,7 +23,7 @@ export class ListView extends LitElement {
   }
 
   search(e) {
-    this.dispatchEvent(new CustomEvent('search', { bubbles: true, detail: e.target.value }));
+    emit(this, 'search', e.target.value);
   }
 
   openMenu(field, button) {
@@ -32,7 +33,7 @@ export class ListView extends LitElement {
 
   hideMenuColumn() {
     this.querySelector('#column-menu').hidePopover();
-    this.dispatchEvent(new CustomEvent('hide-column', { bubbles: true, detail: this.menuField }));
+    emit(this, 'hide-column', this.menuField);
   }
 
   render() {

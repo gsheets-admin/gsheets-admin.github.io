@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
+import { emit } from '../dom/events.js';
 import { placePopover } from '../dom/popover.js';
 
 /**
@@ -55,19 +56,14 @@ export class SheetSettings extends LitElement {
     const headerRowIndex = Number(this.headerRowInput) - 1;
     if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0) return;
     const { fields } = this.sheetContents;
-    this.dispatchEvent(
-      new CustomEvent('save', {
-        bubbles: true,
-        detail: {
-          headerRowIndex,
-          titleField: fields.find((f) => String(f.col) === this.titleFieldInput) ?? null,
-          hiddenFields: fields.filter((f) => this.hiddenColumnsInput.includes(String(f.col))),
-          headerChanged: this.headerChanged,
-          titleChanged: this.titleChanged,
-          hiddenChanged: this.hiddenChanged,
-        },
-      }),
-    );
+    emit(this, 'save', {
+      headerRowIndex,
+      titleField: fields.find((f) => String(f.col) === this.titleFieldInput) ?? null,
+      hiddenFields: fields.filter((f) => this.hiddenColumnsInput.includes(String(f.col))),
+      headerChanged: this.headerChanged,
+      titleChanged: this.titleChanged,
+      hiddenChanged: this.hiddenChanged,
+    });
   }
 
   openMenu(field, button) {
