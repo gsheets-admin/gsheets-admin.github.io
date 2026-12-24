@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: test/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test/test-results/
+
+  # Deploys to GitHub Pages, only from these branches and only if the tests passed.
+  deploy:
+    needs: test
+    if: contains(fromJSON('["refs/heads/main", "refs/heads/mvp"]'), github.ref)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Assemble site with config.js from repository variables
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_PICKER_API_KEY: ${{ vars.GOOGLE_PICKER_API_KEY }}
+          GOOGLE_APP_ID: ${{ vars.GOOGLE_APP_ID }}
+        run: |
+          mkdir _site
+          cp -r index.html style.css src images _site/
+          jq -nr '
+            ["GOOGLE_CLIENT_ID", "GOOGLE_PICKER_API_KEY", "GOOGLE_APP_ID"]
+            | if all(env[.]) then . else error("Missing \(map(select(env[.] | not) | "$\(.)") | join(", "))!") end
+            | map({key: ., value: env[.]}) | from_entries
+            | "export default \(.);"
+          ' > _site/config.js
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+      - id: deployment
+        uses: actions/deploy-pages@v5
