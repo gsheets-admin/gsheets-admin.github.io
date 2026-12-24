@@ -8,7 +8,7 @@ _Status: In development ([details](#status))_
 
 🧑🏻‍💻 The idea, overall architecture, and this readme (except in sections where otherwise noted) are solely human authored. Yes, I like emojis.
 
-🤖 The code is predominantly written by AI. It is my intention to review it all before considering this project "ready".
+🤖 The code is predominantly written by AI. It is my intention to review it all before considering this project "ready for real use".
   
 ## Usage
 
