@@ -147,6 +147,8 @@ article.error p { color: var(--pico-del-color); }
 .sheet-settings .fields > .toolbar { margin-top: 0; }
 .sheet-settings label { display: flex; gap: 0.5rem; align-items: baseline; }
 .sheet-settings input[type='number'] { width: 6rem; }
+/* Pico pulls a hint up to cancel its control's bottom margin, but .fields zeroes that margin; so undo the pull. */
+.sheet-settings .fields small { margin-top: calc(var(--pico-spacing) * 0.25); margin-bottom: 0; color: var(--pico-muted-color); }
 
 /* A control with a text action beside it, e.g. an input and its "Re-detect" link. */
 .with-action { display: flex; gap: var(--pico-spacing); align-items: baseline; }
