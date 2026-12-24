@@ -1,0 +1,56 @@
+import { html } from 'lit';
+import { LightElement } from '../dom/light-element.js';
+import { emit } from '../dom/events.js';
+import { hashFor } from '../lib/links.js';
+
+/**
+ * The new record form, laid out like the view. Emits `create-record` with `{ values, addAnother }`. Its inputs
+ * start blank, and go blank again whenever `resetKey` changes.
+ */
+export class NewRecordForm extends LightElement {
+  static properties = {
+    sheetContents: { attribute: false }, // SheetContents
+    navState: { attribute: false }, // NavState
+    isSaving: { type: Boolean },
+    resetKey: {},
+    values: { state: true }, // string[], parallel to the sheet's fields
+  };
+
+  willUpdate(changed) {
+    if (changed.has('resetKey') || !this.values) {
+      this.values = this.sheetContents.fields.map(() => '');
+    }
+  }
+
+  submit(e) {
+    e.preventDefault();
+    const addAnother = e.submitter?.value === 'add-another';
+    emit(this, 'create-record', { values: this.values, addAnother });
+  }
+
+  render() {
+    const { sheetContents, navState, isSaving } = this;
+    return html`
+      <form @submit=${this.submit}>
+        <p class="subtitle">Adds a row at the end of the sheet.</p>
+        <div class="fields">
+          ${sheetContents.fields.map(
+            (f, i) => html`
+              <div>
+                <label for="field-${i}">${f.name}</label>
+                <input id="field-${i}" .value=${this.values[i] ?? ''} @input=${(e) => (this.values = this.values.with(i, e.target.value))} />
+              </div>
+            `,
+          )}
+          <div class="toolbar">
+            <button type="submit" ?disabled=${isSaving} aria-busy=${isSaving ? 'true' : 'false'}>Create</button>
+            <button type="submit" value="add-another" class="secondary" ?disabled=${isSaving}>Create and add another</button>
+            <a role="button" class="secondary outline" href=${hashFor(navState)}>Cancel</a>
+          </div>
+        </div>
+      </form>
+    `;
+  }
+}
+
+customElements.define('new-record-form', NewRecordForm);

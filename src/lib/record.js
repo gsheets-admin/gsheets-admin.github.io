@@ -7,7 +7,7 @@ const isCell = (c) => typeof c?.value === 'string' && Array.isArray(c.segments);
 
 /** One record: a non-empty row of a sheet, below its header row. Throws on construction if invalid. */
 export class Record {
-  id; // the `metadataId` of the developer metadata tagging the record's row (see sheets.js)
+  id; // the `metadataId` of the developer metadata tagging the record's row (see data/sheets/index.js)
   rowIndex; // the row's position in the sheet as loaded (from 0); it may since have moved
   cells; // Cell[], parallel to the sheet's fields
 

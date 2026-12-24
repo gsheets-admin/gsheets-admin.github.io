@@ -85,7 +85,7 @@ If you'd prefer you can easily fork the repository and set up your own Google Cl
 
 > _This section is AI-generated._
 
-The app is plain static files with no build step ([Alpine.js](https://alpinejs.dev) for interactivity and [Pico CSS](https://picocss.com) for components/styling, both loaded from a CDN). The only generated file is `config.js`, which holds the Google Cloud project settings and is not committed.
+The app is plain static files with no build step ([Lit](https://lit.dev) web components for interactivity and [Pico CSS](https://picocss.com) for components/styling, both loaded from a CDN). The only generated file is `config.js`, which holds the Google Cloud project settings and is not committed.
 
 ### Google Cloud setup
 

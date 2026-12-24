@@ -6,7 +6,7 @@
 // - The Sheets API (and Drive's file list) is replaced by an in-memory FakeSheetsApi (the
 //   `sheetsApi` fixture).
 //
-// Alpine.js and Pico CSS still load from their CDN.
+// Lit and Pico CSS still load from their CDN.
 import { test as base, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
