@@ -12,7 +12,8 @@
 .or { margin: var(--pico-spacing) 0 calc(var(--pico-spacing) * 0.5); color: var(--pico-muted-color); }
 
 /* ---- site header: icon, then breadcrumbs (spreadsheet title first, with no separator before it) ---- */
-.site-header { display: flex; align-items: center; gap: var(--pico-nav-element-spacing-horizontal); }
+/* Pico pads `body > header` only, and this one is inside <gsheets-app>, so give it the same breathing room. */
+.site-header { display: flex; align-items: center; gap: var(--pico-nav-element-spacing-horizontal); padding-block: var(--pico-block-spacing-vertical); }
 .site-header .brand { display: flex; }
 .site-header .brand img { height: 1.5rem; width: 1.5rem; max-width: none; }
 .site-header nav[aria-label='breadcrumb'] { padding: 0; }
