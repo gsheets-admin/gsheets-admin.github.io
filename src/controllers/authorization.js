@@ -35,7 +35,11 @@ export class Authorization {
   }
 
   async requestFileAccess() {
-    if (await google.pickFile(this.host.navState.id)) await this.host.syncWithUrlHash();
+    try {
+      if (await google.pickFile(this.host.navState.id)) await this.host.syncWithUrlHash();
+    } catch (e) {
+      this.host.showError(e);
+    }
   }
 
   /** Fill the landing page's recent-files list, if signed in. It's optional, so failures just leave it empty. */
