@@ -179,6 +179,7 @@
             <a role="button" :href="hashFor({ recordId: 'new' })">New record</a>
           </div>
           <div id="sheet-settings" class="sheet-settings" popover role="dialog" aria-labelledby="sheet-settings-heading">
+            <button type="button" class="close" aria-label="Close" title="Close" popovertarget="sheet-settings" popovertargetaction="hide">&times;</button>
             <form class="fields" @submit.prevent="saveSettings()">
               <h2 id="sheet-settings-heading">Sheet settings</h2>
               <div>
@@ -213,7 +214,7 @@
                           <td>
                             <div class="column-heading">
                               <span :class="{ 'will-show': willShow(f) }" :title="willShow(f) ? 'Will be shown on save' : null" x-text="f.name"></span>
-                              <button type="button" class="kebab" :disabled="isSaving" :aria-label="`Column settings: ${f.name}`" :title="`Column settings: ${f.name}`" @click="openHiddenColumnMenu(f, $el)"></button>
+                              <button type="button" class="kebab" :disabled="isSaving" :aria-label="`Column settings: ${f.name}`" :title="`Column settings: ${f.name}`" popovertarget="hidden-column-menu" @click="openHiddenColumnMenu(f, $el)"></button>
                             </div>
                           </td>
                         </tr>
@@ -246,7 +247,7 @@
                     <th>
                       <div class="column-heading">
                       <span x-text="col.field.name"></span>
-                      <button type="button" class="kebab" :aria-label="`Column settings: ${col.field.name}`" :title="`Column settings: ${col.field.name}`" @click="openColumnMenu(col.field, $el)"></button>
+                      <button type="button" class="kebab" :aria-label="`Column settings: ${col.field.name}`" :title="`Column settings: ${col.field.name}`" popovertarget="column-menu" @click="openColumnMenu(col.field, $el)"></button>
                       </div>
                     </th>
                   </template>

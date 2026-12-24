@@ -405,6 +405,24 @@ test.describe('records', () => {
     expect(settings()).toEqual([expect.objectContaining({ metadataValue: JSON.stringify({ titleField: null }) })]); // updated in place
   });
 
+  test('closes the column menu by clicking its button again, and the sheet settings with its x', async ({ page, sheetsApi }) => {
+    addTestSpreadsheet(sheetsApi);
+    await openApp(page);
+
+    const menuButton = page.getByRole('button', { name: 'Column settings: Email' });
+    const hideItem = page.getByRole('button', { name: 'Hide column in list view' });
+    await menuButton.click();
+    await expect(hideItem).toBeVisible();
+    await menuButton.click();
+    await expect(hideItem).toBeHidden();
+
+    await page.getByRole('button', { name: 'Sheet settings' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sheet settings' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test('hides columns via the column menu or sheet settings, remembered in the sheet', async ({ page, sheetsApi }) => {
     addTestSpreadsheet(sheetsApi);
     await openApp(page);

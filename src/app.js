@@ -214,18 +214,16 @@ Alpine.data('app', () => ({
     Object.assign(document.getElementById(id).style, { inset: 'auto', top: `${bottom + 4}px`, left: `${left}px` });
   },
 
-  /** Open the column menu (a popover) for a field's header. */
+  /** Point the column menu (a popover the button toggles) at a field's header. */
   openColumnMenu(field, button) {
     this.columnMenuField = field;
     this.placePopover('column-menu', button);
-    document.getElementById('column-menu').showPopover();
   },
 
-  /** Sheet settings form: open the menu for a hidden column's row. */
+  /** Sheet settings form: point the menu (toggled by the button) at a hidden column's row. */
   openHiddenColumnMenu(field, button) {
     this.columnMenuField = field;
     this.placePopover('hidden-column-menu', button);
-    document.getElementById('hidden-column-menu').showPopover();
   },
 
   /** Sheet settings form: show the menu's column in the list again (saved with the form). */
