@@ -7,7 +7,7 @@ import { NavState } from '../lib/nav-state.js';
  */
 export class SheetsPage extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     spreadsheetId: {},
   };
 
@@ -20,7 +20,7 @@ export class SheetsPage extends LitElement {
   }
 
   render() {
-    const sheets = this.loadedSheet?.allSheets ?? [];
+    const sheets = this.sheetContents?.allSheets ?? [];
     return html`
       <section>
         <p class="subtitle">${sheets.length} ${sheets.length === 1 ? 'sheet' : 'sheets'}</p>
@@ -36,7 +36,7 @@ export class SheetsPage extends LitElement {
               ${sheets.map(
                 (s) => html`
                   <tr class="linked">
-                    <td class="meta ordinal"><a href=${this.sheetHash(s)} tabindex="-1">${this.loadedSheet.sheetNumber(s)}</a></td>
+                    <td class="meta ordinal"><a href=${this.sheetHash(s)} tabindex="-1">${this.sheetContents.sheetNumber(s)}</a></td>
                     <td><a href=${this.sheetHash(s)}>${s.title}</a></td>
                   </tr>
                 `,

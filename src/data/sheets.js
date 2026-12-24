@@ -11,9 +11,9 @@
 // - Per-sheet settings are JSON in one sheet-level metadata entry.
 //
 // This module orchestrates: sheets-api.js sends requests, sheets-api-requests.js builds their bodies,
-// and sheet-parsing.js interprets the responses.
+// and sheets-api-responses.js interprets the responses.
 import { Record } from '../lib/record.js';
-import { parseSheet } from './sheet-parsing.js';
+import { parseSheet } from './sheets-api-responses.js';
 import * as api from './sheets-api.js';
 import * as requests from './sheets-api-requests.js';
 

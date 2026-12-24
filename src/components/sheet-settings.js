@@ -9,9 +9,9 @@ import { placePopover } from '../dom/popover.js';
  */
 export class SheetSettings extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     isSaving: { type: Boolean },
-    // The form's inputs, set back to the saved settings whenever `loadedSheet` is replaced:
+    // The form's inputs, set back to the saved settings whenever `sheetContents` is replaced:
     headerRowInput: { state: true }, // a row number from 1, as typed
     titleFieldInput: { state: true }, // a field's `col`, or '' for none
     hiddenColumnsInput: { state: true }, // the fields to hide, as `String(col)`s
@@ -23,27 +23,27 @@ export class SheetSettings extends LitElement {
   }
 
   willUpdate(changed) {
-    if (changed.has('loadedSheet') && this.loadedSheet) this.resetInputs();
+    if (changed.has('sheetContents') && this.sheetContents) this.resetInputs();
   }
 
   resetInputs() {
-    const { headerRow, titleField, hiddenFields } = this.loadedSheet;
+    const { headerRow, titleField, hiddenFields } = this.sheetContents;
     this.headerRowInput = String(headerRow.rowIndex + 1);
     this.titleFieldInput = String(titleField?.col ?? '');
     this.hiddenColumnsInput = hiddenFields.map((f) => String(f.col));
   }
 
   get hiddenChanged() {
-    const saved = this.loadedSheet.hiddenFields.map((f) => String(f.col));
+    const saved = this.sheetContents.hiddenFields.map((f) => String(f.col));
     return saved.length !== this.hiddenColumnsInput.length || saved.some((c) => !this.hiddenColumnsInput.includes(c));
   }
 
   get titleChanged() {
-    return this.titleFieldInput !== String(this.loadedSheet.titleField?.col ?? '');
+    return this.titleFieldInput !== String(this.sheetContents.titleField?.col ?? '');
   }
 
   get headerChanged() {
-    return this.headerRowInput !== String(this.loadedSheet.headerRow.rowIndex + 1);
+    return this.headerRowInput !== String(this.sheetContents.headerRow.rowIndex + 1);
   }
 
   willShow(field) {
@@ -54,7 +54,7 @@ export class SheetSettings extends LitElement {
     e.preventDefault();
     const headerRowIndex = Number(this.headerRowInput) - 1;
     if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0) return;
-    const { fields } = this.loadedSheet;
+    const { fields } = this.sheetContents;
     this.dispatchEvent(
       new CustomEvent('save', {
         bubbles: true,
@@ -84,8 +84,8 @@ export class SheetSettings extends LitElement {
   }
 
   render() {
-    if (!this.loadedSheet) return nothing;
-    const { fields, hiddenFields } = this.loadedSheet;
+    if (!this.sheetContents) return nothing;
+    const { fields, hiddenFields } = this.sheetContents;
     const menuWillShow = this.menuField && this.willShow(this.menuField);
     return html`
       <div id="sheet-settings" class="sheet-settings" popover role="dialog" aria-labelledby="sheet-settings-heading">
@@ -102,7 +102,7 @@ export class SheetSettings extends LitElement {
                   @input=${(e) => (this.headerRowInput = e.target.value)} />
                 <button
                   type="button" class="linklike" ?disabled=${this.isSaving} title="Detect the header row again, as if none were saved"
-                  @click=${() => (this.headerRowInput = String(this.loadedSheet.detectedHeaderRowIndex + 1))}>
+                  @click=${() => (this.headerRowInput = String(this.sheetContents.detectedHeaderRowIndex + 1))}>
                   Re-detect
                 </button>
               </div>

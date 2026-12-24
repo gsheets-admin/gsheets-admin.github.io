@@ -4,7 +4,7 @@ import { hashFor } from '../lib/links.js';
 
 /**
  * Writes to the open sheet, for the app (the `host`): each re-fetches the data and goes to the page that
- * should follow. Uses the host's `loadedSheet`, `navState`, `isSaving` and `successMessage`.
+ * should follow. Uses the host's `sheetContents`, `navState`, `isSaving` and `successMessage`.
  */
 export class SheetWrites {
   constructor(host) {
@@ -20,7 +20,7 @@ export class SheetWrites {
     host.isSaving = true;
     try {
       const nextHash = await write();
-      host.loadedSheet = await host.loadedSheet.reload();
+      host.sheetContents = await host.sheetContents.reload();
       host.replaceUrlHash(nextHash);
       host.newRecordKey++;
       host.successMessage = successMessage;
@@ -36,8 +36,8 @@ export class SheetWrites {
    * hidden columns, whichever changed.
    */
   saveSettings({ headerRowIndex, titleField, hiddenFields, headerChanged, titleChanged, hiddenChanged }) {
-    const { navState, loadedSheet } = this.host;
-    const { sheet, headerRow, settings } = loadedSheet;
+    const { navState, sheetContents } = this.host;
+    const { sheet, headerRow, settings } = sheetContents;
     const messages = [];
     if (headerChanged) messages.push(`Row ${headerRowIndex + 1} is now the header row.`);
     if (titleChanged) messages.push(titleField ? `Records are now named by ${titleField.name}.` : 'Records are now named by their ID.');
@@ -54,9 +54,9 @@ export class SheetWrites {
 
   /** List view: hide a column from the list, remembered in the sheet. */
   hideColumn(field) {
-    const { navState, loadedSheet } = this.host;
-    const { sheet, settings } = loadedSheet;
-    const hiddenFields = [...loadedSheet.hiddenFields, field];
+    const { navState, sheetContents } = this.host;
+    const { sheet, settings } = sheetContents;
+    const hiddenFields = [...sheetContents.hiddenFields, field];
     return this.writeAndRefresh(async () => {
       await sheets.setSheetSettings(navState.id, sheet, settings, { hiddenFields });
       return hashFor(navState, { searchQuery: navState.searchQuery });
@@ -66,9 +66,9 @@ export class SheetWrites {
   /** Create a record from the new record form. `addAnother` stays on a blank form afterwards, for entering several in a row. */
   async createRecord({ values: inputs, addAnother = false }) {
     const host = this.host;
-    const values = host.loadedSheet.cellValues(inputs);
+    const values = host.sheetContents.cellValues(inputs);
     await this.writeAndRefresh(async () => {
-      const newRecordId = await sheets.createRecord(host.navState.id, host.loadedSheet.sheet, values);
+      const newRecordId = await sheets.createRecord(host.navState.id, host.sheetContents.sheet, values);
       return hashFor(host.navState, { recordId: addAnother ? NEW_RECORD : newRecordId });
     }, 'Record created.');
     if (addAnother) {

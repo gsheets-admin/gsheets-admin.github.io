@@ -4,7 +4,7 @@ import { NavState } from '../lib/nav-state.js';
 
 /**
  * Signing in and choosing spreadsheets, for the app (the `host`). Uses the host's `navState`,
- * `loadedSheet` and `recentSpreadsheets`, and its `syncWithUrlHash()`.
+ * `sheetContents` and `recentSpreadsheets`, and its `syncWithUrlHash()`.
  */
 export class Authorization {
   constructor(host) {
@@ -15,7 +15,7 @@ export class Authorization {
     const host = this.host;
     try {
       await google.authorize();
-      host.loadedSheet = null;
+      host.sheetContents = null;
       await host.syncWithUrlHash();
     } catch (e) {
       host.showError(e);

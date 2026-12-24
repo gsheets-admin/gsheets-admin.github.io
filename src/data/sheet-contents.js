@@ -6,7 +6,7 @@ import { Record } from '../lib/record.js';
  * Everything loaded from Google Sheets for one page's spreadsheet and (optionally) sheet: the spreadsheet's
  * properties and, for a sheet, its fields, records and settings. Throws on construction if inconsistent.
  */
-export class LoadedSheet {
+export class SheetContents {
   navState; // NavState of the spreadsheet / sheet this was loaded for (`id` and `gid` only)
   spreadsheet; // the spreadsheet's properties, from sheets.getSpreadsheet()
   sheet; // properties of the selected sheet, import('./sheets-types.js').SheetProperties, or null for the spreadsheet's Sheets page
@@ -28,28 +28,28 @@ export class LoadedSheet {
     detectedHeaderRowIndex = 0,
     version = null,
   }) {
-    if (!(navState instanceof NavState) || !navState.id) throw new TypeError('LoadedSheet: navState must be a NavState with an id');
+    if (!(navState instanceof NavState) || !navState.id) throw new TypeError('SheetContents: navState must be a NavState with an id');
     if (typeof spreadsheet?.properties?.title !== 'string' || !Array.isArray(spreadsheet.sheets)) {
-      throw new TypeError('LoadedSheet: spreadsheet must have properties.title and sheets');
+      throw new TypeError('SheetContents: spreadsheet must have properties.title and sheets');
     }
     this.navState = navState.sheetHash();
     this.spreadsheet = spreadsheet;
-    this.sheet = LoadedSheet.findSheet(spreadsheet, navState.gid);
+    this.sheet = SheetContents.findSheet(spreadsheet, navState.gid);
 
-    if (!this.sheet && (fields.length || records.length)) throw new Error('LoadedSheet: only a sheet has fields and records');
+    if (!this.sheet && (fields.length || records.length)) throw new Error('SheetContents: only a sheet has fields and records');
     if (!fields.every((f) => Number.isInteger(f.col) && f.col >= 0 && typeof f.name === 'string')) {
-      throw new TypeError('LoadedSheet: fields must be { col: integer, name: string, id }[]');
+      throw new TypeError('SheetContents: fields must be { col: integer, name: string, id }[]');
     }
-    if (new Set(fields.map((f) => f.col)).size !== fields.length) throw new Error('LoadedSheet: field columns must be unique');
+    if (new Set(fields.map((f) => f.col)).size !== fields.length) throw new Error('SheetContents: field columns must be unique');
     for (const index of [headerRow.rowIndex, detectedHeaderRowIndex]) {
-      if (!Number.isInteger(index) || index < 0) throw new TypeError('LoadedSheet: row indexes must be integers >= 0');
+      if (!Number.isInteger(index) || index < 0) throw new TypeError('SheetContents: row indexes must be integers >= 0');
     }
     for (const r of records) {
-      if (!(r instanceof Record)) throw new TypeError('LoadedSheet: records must be Records');
-      if (r.cells.length !== fields.length) throw new Error(`LoadedSheet: record ${r.id} doesn't have one cell per field`);
-      if (r.rowIndex <= headerRow.rowIndex) throw new Error(`LoadedSheet: record ${r.id} isn't below the header row`);
+      if (!(r instanceof Record)) throw new TypeError('SheetContents: records must be Records');
+      if (r.cells.length !== fields.length) throw new Error(`SheetContents: record ${r.id} doesn't have one cell per field`);
+      if (r.rowIndex <= headerRow.rowIndex) throw new Error(`SheetContents: record ${r.id} isn't below the header row`);
     }
-    if (new Set(records.map((r) => r.id)).size !== records.length) throw new Error('LoadedSheet: record IDs must be unique');
+    if (new Set(records.map((r) => r.id)).size !== records.length) throw new Error('SheetContents: record IDs must be unique');
 
     Object.assign(this, { fields, records, settings, headerRow, detectedHeaderRowIndex, version, latestVersion: version });
   }
@@ -59,10 +59,10 @@ export class LoadedSheet {
     // The version is read first, so a change made while loading shows up as newer than what was loaded.
     let version = await sheets.getVersion(navState.id);
     spreadsheet ??= await sheets.getSpreadsheet(navState.id);
-    const sheet = LoadedSheet.findSheet(spreadsheet, navState.gid);
-    const { wroteIds, ...sheetData } = sheet ? await sheets.loadRecords(navState.id, sheet) : {};
+    const sheet = SheetContents.findSheet(spreadsheet, navState.gid);
+    const { wroteIds, ...loaded } = sheet ? await sheets.loadRecords(navState.id, sheet) : {};
     if (wroteIds) version = await sheets.getVersion(navState.id); // that was our own change
-    return new LoadedSheet({ navState, spreadsheet, version, ...sheetData });
+    return new SheetContents({ navState, spreadsheet, version, ...loaded });
   }
 
   /** The properties of the spreadsheet's sheet with ID `gid` (null if `gid` is). Throws if there's no such sheet. */
@@ -79,7 +79,7 @@ export class LoadedSheet {
    * are the same objects as in this one.
    */
   async reload() {
-    const next = await LoadedSheet.load(this.navState);
+    const next = await SheetContents.load(this.navState);
     const old = new Map(this.records.map((r) => [r.id, r]));
     next.records = next.records.map((r) => (old.get(r.id)?.equals(r) ? old.get(r.id) : r));
     return next;

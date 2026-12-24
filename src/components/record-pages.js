@@ -5,7 +5,7 @@ import { cellSegments } from './cell-segments.js';
 /** A record's read-only page: its View / Edit tabs and its fields. */
 export class RecordView extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     record: { attribute: false },
   };
@@ -15,7 +15,7 @@ export class RecordView extends LitElement {
   }
 
   render() {
-    const { loadedSheet, navState, record } = this;
+    const { sheetContents, navState, record } = this;
     return html`
       <nav class="tabs" aria-label="Record">
         <ul>
@@ -25,7 +25,7 @@ export class RecordView extends LitElement {
         </ul>
       </nav>
       <dl class="fields">
-        ${loadedSheet.fields.map(
+        ${sheetContents.fields.map(
           (f, i) => html`
             <div>
               <dt>${f.name}</dt>
@@ -46,7 +46,7 @@ customElements.define('record-view', RecordView);
  */
 export class NewRecordForm extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     isSaving: { type: Boolean },
     resetKey: {},
@@ -59,7 +59,7 @@ export class NewRecordForm extends LitElement {
 
   willUpdate(changed) {
     if (changed.has('resetKey') || !this.values) {
-      this.values = this.loadedSheet.fields.map(() => '');
+      this.values = this.sheetContents.fields.map(() => '');
     }
   }
 
@@ -70,12 +70,12 @@ export class NewRecordForm extends LitElement {
   }
 
   render() {
-    const { loadedSheet, navState, isSaving } = this;
+    const { sheetContents, navState, isSaving } = this;
     return html`
       <form @submit=${this.submit}>
         <p class="subtitle">Adds a row at the end of the sheet.</p>
         <div class="fields">
-          ${loadedSheet.fields.map(
+          ${sheetContents.fields.map(
             (f, i) => html`
               <div>
                 <label for="field-${i}">${f.name}</label>

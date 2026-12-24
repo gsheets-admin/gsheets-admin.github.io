@@ -5,7 +5,7 @@ import { placePopover } from '../dom/popover.js';
 /** The page's heading: the name of the spreadsheet, sheet or record being shown, with links to it. */
 export class PageTitle extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     currentRecord: { attribute: false }, // the record being shown, if any
   };
@@ -35,18 +35,18 @@ export class PageTitle extends LitElement {
   }
 
   heading() {
-    const { loadedSheet, navState, currentRecord } = this;
-    const { sheet } = loadedSheet;
+    const { sheetContents, navState, currentRecord } = this;
+    const { sheet } = sheetContents;
     const id = navState.id;
     if (!sheet) {
       return this.recordRef({
-        name: loadedSheet.title, type: 'Spreadsheet',
+        name: sheetContents.title, type: 'Spreadsheet',
         permalink: spreadsheetHash(id), sheetsHref: spreadsheetUrl(id), sheetsLabel: 'Google Sheets',
       });
     }
     if (currentRecord) {
       return this.recordRef({
-        name: loadedSheet.recordTitle(currentRecord), nameClass: 'record-name', type: 'Record',
+        name: sheetContents.recordTitle(currentRecord), nameClass: 'record-name', type: 'Record',
         permalink: hashFor(navState, { recordId: navState.recordId }),
         sheetsHref: rowUrl(id, navState.gid, currentRecord), sheetsLabel: `Row ${currentRecord.rowIndex + 1}`,
       });
@@ -54,7 +54,7 @@ export class PageTitle extends LitElement {
     if (navState.recordId) return html`<span>${sheet.title}</span>`; // a record that doesn't exist
     return this.recordRef({
       name: sheet.title, type: 'Sheet',
-      permalink: hashFor(navState), sheetsHref: sheetUrl(id, navState.gid), sheetsLabel: `Sheet ${loadedSheet.sheetNumber(sheet)}`,
+      permalink: hashFor(navState), sheetsHref: sheetUrl(id, navState.gid), sheetsLabel: `Sheet ${sheetContents.sheetNumber(sheet)}`,
       extra: html`
         <span class="detail">
           <button

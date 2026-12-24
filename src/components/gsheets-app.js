@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from 'lit';
 import * as google from '../data/google.js';
-import { LoadedSheet } from '../data/loaded-sheet.js';
+import { SheetContents } from '../data/sheet-contents.js';
 import { NEW_RECORD, NavState } from '../lib/nav-state.js';
 import { hashFor, spreadsheetHash } from '../lib/links.js';
 import { Authorization } from '../controllers/authorization.js';
@@ -31,7 +31,7 @@ export class GsheetsApp extends LitElement {
     successMessage: { state: true },
     // The spreadsheet & sheet data last loaded (which may be for another page); changes in place when
     // the new data watcher finds a newer version, so that calls `requestUpdate()`.
-    loadedSheet: { state: true },
+    sheetContents: { state: true },
     recentSpreadsheets: { state: true }, // for the landing page: { name, hash }[]
     isSaving: { state: true },
     isRefreshing: { state: true },
@@ -49,7 +49,7 @@ export class GsheetsApp extends LitElement {
       phase: 'loading',
       errorMessage: null,
       successMessage: null,
-      loadedSheet: null,
+      sheetContents: null,
       recentSpreadsheets: [],
       isSaving: false,
       isRefreshing: false,
@@ -88,16 +88,16 @@ export class GsheetsApp extends LitElement {
 
   /** The existing record selected in the URL, or null (list view, new record, or not found). */
   get currentRecord() {
-    return this.loadedSheet?.findRecord(this.navState.recordId) ?? null;
+    return this.sheetContents?.findRecord(this.navState.recordId) ?? null;
   }
 
   /** Breadcrumbs for the current page within a sheet: `{ label, href }`, the last (current page) without an href. */
   get breadcrumbs() {
-    const { title, sheet } = this.loadedSheet;
+    const { title, sheet } = this.sheetContents;
     const crumbs = [{ label: title, href: spreadsheetHash(this.navState.id) }];
     if (sheet) crumbs.push({ label: sheet.title, href: hashFor(this.navState) });
     if (this.isNewRecord) crumbs.push({ label: 'New record' });
-    else if (this.currentRecord) crumbs.push({ label: this.loadedSheet.recordTitle(this.currentRecord) });
+    else if (this.currentRecord) crumbs.push({ label: this.sheetContents.recordTitle(this.currentRecord) });
     return crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c));
   }
 
@@ -115,7 +115,7 @@ export class GsheetsApp extends LitElement {
       this.phase = 'landing';
       return this.authorization.loadRecentSpreadsheets();
     }
-    if (!this.navState.sheetHash().equals(this.loadedSheet?.navState)) await this.loadSelectedSheet();
+    if (!this.navState.sheetHash().equals(this.sheetContents?.navState)) await this.loadSelectedSheet();
     else this.phase = 'ready'; // already loaded, e.g. when coming back from the landing page
     this.newRecordKey++;
   }
@@ -138,7 +138,7 @@ export class GsheetsApp extends LitElement {
     if (!google.hasToken()) return (this.phase = 'needs-sign-in');
     this.phase = 'loading';
     try {
-      this.loadedSheet = await LoadedSheet.load(this.navState);
+      this.sheetContents = await SheetContents.load(this.navState);
       this.phase = 'ready';
     } catch (e) {
       // With the drive.file scope, a file the user hasn't picked for this app looks nonexistent.
@@ -159,7 +159,7 @@ export class GsheetsApp extends LitElement {
 
   updated() {
     // Tab title: the open spreadsheet's name, or just the app name when none is open.
-    const name = this.navState.id && this.phase === 'ready' ? this.loadedSheet?.title : null;
+    const name = this.navState.id && this.phase === 'ready' ? this.sheetContents?.title : null;
     document.title = name ? `${name} - gsheets-admin` : 'gsheets-admin';
   }
 
@@ -184,16 +184,16 @@ export class GsheetsApp extends LitElement {
   }
 
   renderContent() {
-    const { loadedSheet, navState, isSaving, currentRecord } = this;
-    if (!loadedSheet.sheet) return html`<sheets-page .loadedSheet=${loadedSheet} .spreadsheetId=${navState.id}></sheets-page>`;
+    const { sheetContents, navState, isSaving, currentRecord } = this;
+    if (!sheetContents.sheet) return html`<sheets-page .sheetContents=${sheetContents} .spreadsheetId=${navState.id}></sheets-page>`;
     if (!navState.recordId) {
-      return html`<list-view .loadedSheet=${loadedSheet} .navState=${navState} .isSaving=${isSaving}></list-view>`;
+      return html`<list-view .sheetContents=${sheetContents} .navState=${navState} .isSaving=${isSaving}></list-view>`;
     }
     if (this.isNewRecord) {
-      return html`<new-record-form .loadedSheet=${loadedSheet} .navState=${navState} .isSaving=${isSaving} .resetKey=${this.newRecordKey}></new-record-form>`;
+      return html`<new-record-form .sheetContents=${sheetContents} .navState=${navState} .isSaving=${isSaving} .resetKey=${this.newRecordKey}></new-record-form>`;
     }
     if (currentRecord) {
-      return html`<record-view .loadedSheet=${loadedSheet} .navState=${navState} .record=${currentRecord}></record-view>`;
+      return html`<record-view .sheetContents=${sheetContents} .navState=${navState} .record=${currentRecord}></record-view>`;
     }
     return html`
       <article>
@@ -208,13 +208,13 @@ export class GsheetsApp extends LitElement {
     return html`
       <app-header
         .breadcrumbs=${ready ? this.breadcrumbs : null}
-        .isStale=${ready && this.loadedSheet.isStale}
+        .isStale=${ready && this.sheetContents.isStale}
         .isRefreshing=${this.isRefreshing}></app-header>
 
       <main class="container">
         ${this.renderScreen()}
         ${ready
-          ? html`<page-title .loadedSheet=${this.loadedSheet} .navState=${this.navState} .currentRecord=${this.currentRecord}></page-title>`
+          ? html`<page-title .sheetContents=${this.sheetContents} .navState=${this.navState} .currentRecord=${this.currentRecord}></page-title>`
           : nothing}
         ${this.successMessage ? html`<p class="notice">${this.successMessage}</p>` : nothing}
         ${ready ? this.renderContent() : nothing}

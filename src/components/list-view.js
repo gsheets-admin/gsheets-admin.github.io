@@ -11,7 +11,7 @@ import './sheet-settings.js';
  */
 export class ListView extends LitElement {
   static properties = {
-    loadedSheet: { attribute: false }, // LoadedSheet
+    sheetContents: { attribute: false }, // SheetContents
     navState: { attribute: false }, // NavState
     isSaving: { type: Boolean },
     menuField: { state: true }, // the field whose column heading menu is open
@@ -36,12 +36,12 @@ export class ListView extends LitElement {
   }
 
   render() {
-    const { loadedSheet, navState } = this;
+    const { sheetContents, navState } = this;
     const id = navState.id;
-    const total = loadedSheet.records.length;
-    const records = loadedSheet.search(navState.searchQuery);
+    const total = sheetContents.records.length;
+    const records = sheetContents.search(navState.searchQuery);
     const noun = total === 1 ? 'record' : 'records';
-    const columns = loadedSheet.listColumns;
+    const columns = sheetContents.listColumns;
     return html`
       <section>
         <p class="subtitle">${records.length === total ? `${total} ${noun}` : `${records.length} of ${total} ${noun}`}</p>
@@ -49,7 +49,7 @@ export class ListView extends LitElement {
           <input type="search" placeholder="Search" aria-label="Search records" .value=${navState.searchQuery} @input=${this.search} />
           <a role="button" href=${hashFor(navState, { recordId: NEW_RECORD })}>New record</a>
         </div>
-        <sheet-settings .loadedSheet=${loadedSheet} .isSaving=${this.isSaving}></sheet-settings>
+        <sheet-settings .sheetContents=${sheetContents} .isSaving=${this.isSaving}></sheet-settings>
         <div id="column-menu" class="column-menu" popover>
           <button type="button" class="linklike" ?disabled=${this.isSaving} @click=${this.hideMenuColumn}>Hide column in list view</button>
         </div>
