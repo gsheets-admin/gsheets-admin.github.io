@@ -13,7 +13,8 @@ import './landing-page.js';
 import './page-title.js';
 import './sheets-page.js';
 import './list-view.js';
-import './record-pages.js';
+import './new-record-form.js';
+import './record-view.js';
 
 /**
  * The app: the page's header and footer, and whichever screen the URL hash and sign-in state call for. It
