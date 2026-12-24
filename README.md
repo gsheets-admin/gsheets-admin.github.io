@@ -4,17 +4,12 @@ Automatic no-backend low-config Google-Sheets-backed [CRUD](https://en.wikipedia
 
 _Status: In development ([details](#status))_
 
-<em>
-<details>
-  <summary><h3>AI Policy</h3></summary>
+### AI Policy
 
 🧑🏻‍💻 The idea, overall architecture, and this readme (except in sections where otherwise noted) are solely human authored. Yes, I like emojis.
 
 🤖 The code is predominantly written by AI. It is my intention to review it all before considering this project "ready".
   
-</details>
-</em>
-
 ## Usage
 
 1. Visit https://gsheets-admin.github.io and click "Choose from Google Drive" to choose the spreadsheet you'd like to administer.
