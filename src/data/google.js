@@ -41,7 +41,7 @@ export async function init() {
 }
 
 export const hasToken = () => token !== null && Date.now() < token.expiresAt;
-export const clearToken = () => setToken(null);
+const clearToken = () => setToken(null);
 
 /**
  * Request an access token via a Google popup. Call this directly from a click handler, without
