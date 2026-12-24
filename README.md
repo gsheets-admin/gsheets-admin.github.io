@@ -10,7 +10,7 @@ _Status: In development ([details](#status))_
 
 🧑🏻‍💻 The idea, overall architecture, and this readme (except in sections where otherwise noted) are solely human authored. Yes, I like emojis.
 
-🤖 The code will likely contain significant AI contributions, though all will be scrutinized by a human before merging to `main`. The [`mvp` fork](https://github.com/gsheets-admin/mvp) may contain unreviewed AI-generated code.
+🤖 The code is predominantly written by AI. It is my intention to review it all before considering this project "ready".
   
 </details>
 </em>
