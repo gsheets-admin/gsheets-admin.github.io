@@ -1,5 +1,5 @@
 import * as google from '../data/google.js';
-import * as sheets from '../data/sheets.js';
+import * as sheets from '../data/sheets/index.js';
 import { NavState } from '../lib/nav-state.js';
 
 /**

@@ -1,5 +1,5 @@
 import * as google from '../data/google.js';
-import * as sheets from '../data/sheets.js';
+import * as sheets from '../data/sheets/index.js';
 
 // How often to check whether the spreadsheet has changed (see `check`).
 const POLL_INTERVAL_MS = 10_000;

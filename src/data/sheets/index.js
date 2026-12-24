@@ -10,16 +10,16 @@
 //   (e.g. the title field).
 // - Per-sheet settings are JSON in one sheet-level metadata entry.
 //
-// This module orchestrates: sheets-api.js sends requests, sheets-api-requests.js builds their bodies,
-// and sheets-api-responses.js interprets the responses.
-import { Record } from '../lib/record.js';
-import { parseSheet } from './sheets-api-responses.js';
-import * as api from './sheets-api.js';
-import * as requests from './sheets-api-requests.js';
+// This module orchestrates: api.js sends requests, requests.js builds their bodies,
+// and responses.js interprets the responses.
+import { Record } from '../../lib/record.js';
+import { parseSheet } from './responses.js';
+import * as api from './api.js';
+import * as requests from './requests.js';
 
-/** @typedef {import('./sheets-types.js').Field} Field */
-/** @typedef {import('./sheets-types.js').SheetSettings} SheetSettings */
-/** @typedef {import('./sheets-types.js').HeaderRow} HeaderRow */
+/** @typedef {import('./types.js').Field} Field */
+/** @typedef {import('./types.js').SheetSettings} SheetSettings */
+/** @typedef {import('./types.js').HeaderRow} HeaderRow */
 
 /**
  * The spreadsheets this app can open, most recently used first. With the `drive.file` scope, Drive

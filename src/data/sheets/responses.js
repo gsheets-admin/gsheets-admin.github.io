@@ -1,10 +1,10 @@
 // Pure transformations from the Sheets API's JSON into the app's records-and-fields data.
-import { detectHeaderRow } from '../lib/detect-header-row.js';
-import { COLUMN_KEY, HEADER_KEY, ROW_KEY, SETTINGS_KEY } from './sheets-metadata-keys.js';
+import { detectHeaderRow } from '../../lib/detect-header-row.js';
+import { COLUMN_KEY, HEADER_KEY, ROW_KEY, SETTINGS_KEY } from './metadata-keys.js';
 
-/** @typedef {import('./sheets-types.js').Field} Field */
-/** @typedef {import('./sheets-types.js').SheetSettings} SheetSettings */
-/** @typedef {import('./sheets-types.js').HeaderRow} HeaderRow */
+/** @typedef {import('./types.js').Field} Field */
+/** @typedef {import('./types.js').SheetSettings} SheetSettings */
+/** @typedef {import('./types.js').HeaderRow} HeaderRow */
 
 /**
  * A cell's text split into runs (`textFormatRuns` or `chipRuns`): `{ text, run }[]`. Each run lasts
@@ -38,7 +38,7 @@ const chipSegments = (text, chipRuns) => splitRuns(text, chipRuns).map((s) => ({
  * A Record's Cell from the API's CellData. A whole-cell link may be stored as the cell's own text
  * format, or as a single text format run covering all of its text (as Google Sheets' UI does). Text
  * whose formatting varies within it (e.g. a link on only part of it) is split where it changes.
- * @returns {import('../lib/record.js').Cell}
+ * @returns {import('../../lib/record.js').Cell}
  */
 export function parseCell(c = {}) {
   const value = c.formattedValue ?? '';
@@ -70,7 +70,7 @@ function parseSettings(sheet) {
  * The records-and-fields view of one sheet's API response (a `sheets[0]` entry, requested for a single
  * range). The header row is the one tagged with metadata, or else the detected one. Records' IDs are
  * null for rows not tagged yet.
- * @returns {{ fields: Field[], records: { id: string | null, rowIndex: number, cells: import('../lib/record.js').Cell[] }[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }}
+ * @returns {{ fields: Field[], records: { id: string | null, rowIndex: number, cells: import('../../lib/record.js').Cell[] }[], settings: SheetSettings, headerRow: HeaderRow, detectedHeaderRowIndex: number }}
  */
 export function parseSheet(sheet) {
   const grid = sheet.data[0];

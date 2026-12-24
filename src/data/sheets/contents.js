@@ -1,6 +1,6 @@
-import * as sheets from './sheets.js';
-import { NavState } from '../lib/nav-state.js';
-import { Record } from '../lib/record.js';
+import * as sheets from './index.js';
+import { NavState } from '../../lib/nav-state.js';
+import { Record } from '../../lib/record.js';
 
 /**
  * Everything loaded from Google Sheets for one page's spreadsheet and (optionally) sheet: the spreadsheet's
@@ -9,11 +9,11 @@ import { Record } from '../lib/record.js';
 export class SheetContents {
   navState; // NavState of the spreadsheet / sheet this was loaded for (`id` and `gid` only)
   spreadsheet; // the spreadsheet's properties, from sheets.getSpreadsheet()
-  sheet; // properties of the selected sheet, import('./sheets-types.js').SheetProperties, or null for the spreadsheet's Sheets page
-  fields; // import('./sheets-types.js').Field[]
+  sheet; // properties of the selected sheet, import('./types.js').SheetProperties, or null for the spreadsheet's Sheets page
+  fields; // import('./types.js').Field[]
   records; // Record[]
-  settings; // the sheet's settings, stored in its developer metadata: import('./sheets-types.js').SheetSettings
-  headerRow; // which row of the sheet holds the field names: import('./sheets-types.js').HeaderRow
+  settings; // the sheet's settings, stored in its developer metadata: import('./types.js').SheetSettings
+  headerRow; // which row of the sheet holds the field names: import('./types.js').HeaderRow
   detectedHeaderRowIndex; // what header row detection picks for the sheet, ignoring any saved choice
   version; // the spreadsheet's Drive version (see sheets.getVersion()) when this was loaded, or null if unknown
   latestVersion; // the newest version seen since (by polling); differs from `version` if the spreadsheet has changed
@@ -149,7 +149,7 @@ export class SheetContents {
     return this.records.filter((r) => r.matches(query));
   }
 
-  /** Cell values (`{ col, value }[]`, for sheets.js) for a new record's form `values` (`string[]`, parallel to the fields). */
+  /** Cell values (`{ col, value }[]`, for sheets/index.js) for a new record's form `values` (`string[]`, parallel to the fields). */
   cellValues(values) {
     return this.fields.map((f, i) => ({ col: f.col, value: values[i] }));
   }

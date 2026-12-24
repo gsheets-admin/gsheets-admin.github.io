@@ -1,4 +1,4 @@
-import * as sheets from '../data/sheets.js';
+import * as sheets from '../data/sheets/index.js';
 import { NEW_RECORD } from '../lib/nav-state.js';
 import { hashFor } from '../lib/links.js';
 

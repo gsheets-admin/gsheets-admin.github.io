@@ -1,7 +1,7 @@
 // Thin wrappers over the Google Sheets and Drive endpoints this app uses: they build URLs and field
-// masks, send the request, and return the raw response. Request bodies come from sheets-api-requests.js
-// and responses are interpreted by sheets-api-responses.js.
-import { request } from './google.js';
+// masks, send the request, and return the raw response. Request bodies come from requests.js
+// and responses are interpreted by responses.js.
+import { request } from '../google.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';

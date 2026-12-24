@@ -1,5 +1,5 @@
-// Shared JSDoc typedefs for the records-and-fields view of a sheet (see sheets.js). Types only: this
-// file has no runtime code, and is imported with `import('./sheets-types.js').Name`.
+// Shared JSDoc typedefs for the records-and-fields view of a sheet (see sheets/index.js). Types only: this
+// file has no runtime code, and is imported with `import('./types.js').Name`.
 
 /** @typedef {{ sheetId: number, title: string, index?: number }} SheetProperties (index: Google omits a zero one) */
 /** @typedef {{ col: number, name: string, id: string | null }} Field (id: from column metadata, if assigned) */

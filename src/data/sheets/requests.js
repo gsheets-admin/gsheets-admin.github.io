@@ -1,8 +1,8 @@
 // Pure builders of Sheets API request bodies from app data (and a reader of one response), for
-// sheets-api.js to send. Everything private to this app is tagged as PROJECT-visible developer
+// api.js to send. Everything private to this app is tagged as PROJECT-visible developer
 // metadata, which keeps it private to this app's Google Cloud project, so other apps' metadata can't
 // collide with the generic keys.
-import { COLUMN_KEY, HEADER_KEY, ROW_KEY, SETTINGS_KEY } from './sheets-metadata-keys.js';
+import { COLUMN_KEY, HEADER_KEY, ROW_KEY, SETTINGS_KEY } from './metadata-keys.js';
 
 function createMetadata(metadataKey, location, metadataValue) {
   return { createDeveloperMetadata: { developerMetadata: { metadataKey, metadataValue, visibility: 'PROJECT', location } } };
