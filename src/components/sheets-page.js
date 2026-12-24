@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit';
-import { NavState } from '../lib/nav-state.js';
+import { sheetHash } from '../lib/links.js';
 
 /**
  * A spreadsheet's list of sheets. It renders into the light DOM (so Pico and
@@ -16,7 +16,7 @@ export class SheetsPage extends LitElement {
   }
 
   sheetHash(sheet) {
-    return new NavState({ id: this.spreadsheetId, gid: String(sheet.sheetId) }).toString();
+    return sheetHash(this.spreadsheetId, String(sheet.sheetId));
   }
 
   render() {

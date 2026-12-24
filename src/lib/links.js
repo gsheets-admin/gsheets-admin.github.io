@@ -11,6 +11,9 @@ export const rowUrl = (id, gid, record) => `${sheetUrl(id, gid)}&range=${record.
 /** URL hash for the spreadsheet's Sheets page. */
 export const spreadsheetHash = (id) => new NavState({ id }).toString();
 
+/** URL hash for a sheet's list view (`gid` a string). */
+export const sheetHash = (id, gid) => new NavState({ id, gid }).toString();
+
 /**
  * URL hash for a page within the current spreadsheet & sheet. With no options, that's the list view; pass
  * e.g. `{ recordId }` for a record's page.
