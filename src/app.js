@@ -2,12 +2,24 @@ import Alpine from 'https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm
 import * as google from './google.js';
 import * as sheets from './sheets.js';
 import { LoadedSheet } from './loaded-sheet.js';
-import { NEW_RECORD, NavState } from './nav-state.js';
+import { NavState } from './nav-state.js';
+import { includeViews } from './views/include.js';
+import sheetSettings from './app/sheet-settings.js';
+import records from './app/records.js';
+import links from './app/links.js';
 
 // How often to check whether the spreadsheet has changed (see `checkForNewData`).
 const POLL_INTERVAL_MS = 10_000;
 
-Alpine.data('app', () => ({
+/**
+ * Merge objects' members into one, keeping getters as getters (unlike spread or `Object.assign`, which
+ * would call them once and keep the value).
+ */
+const compose = (...parts) =>
+  parts.reduce((merged, part) => Object.defineProperties(merged, Object.getOwnPropertyDescriptors(part)), {});
+
+// The page's state and its navigation, loading and authorization; the rest is split by area into ./app/*.js.
+Alpine.data('app', () => compose(sheetSettings, records, links, {
   // ---- state mirrored from the URL hash ----
   // Replaced on navigation; `searchQuery` is also edited in place by the search box (and copied back to the URL).
   navState: new NavState(),
@@ -20,14 +32,10 @@ Alpine.data('app', () => ({
 
   // ---- data loaded from Google Sheets ----
   loadedSheet: null, // LoadedSheet: the spreadsheet & sheet data last loaded, which may be for another page
-  titleFieldInput: '', // the sheet settings form's title field (a field's `col`, or '' for none)
-  columnMenuField: null, // the field whose header menu is open, in the list view
-  hiddenColumnsInput: [], // the sheet settings form's hidden fields, as `String(col)`s
-  headerRowInput: '', // the sheet settings form's header row number (from 1), while being edited
   recentSpreadsheets: [], // for the landing page: { name, hash }[]
 
   // ---- user input ----
-  newRecordValues: [], // the new record form's values: string[], parallel to `fields`
+  // (the forms' own inputs are in the parts below)
   isSaving: false,
   isRefreshing: false,
 
@@ -148,106 +156,6 @@ Alpine.data('app', () => ({
     return this.loadedSheet.sheet?.title ?? this.loadedSheet.title;
   },
 
-  /** Settings form: set the header row field back to what detection picks (saved only when the form is). */
-  redetectHeaderRow() {
-    this.headerRowInput = String(this.loadedSheet.detectedHeaderRowIndex + 1);
-  },
-
-  get hasSettingsChanges() {
-    const { headerRow, titleField } = this.loadedSheet;
-    return (
-      this.headerRowInput !== String(headerRow.rowIndex + 1) ||
-      this.titleFieldInput !== String(titleField?.col ?? '') ||
-      this.hiddenColumnsChanged
-    );
-  },
-
-  get hiddenColumnsChanged() {
-    const saved = this.loadedSheet.hiddenFields.map((f) => String(f.col));
-    return saved.length !== this.hiddenColumnsInput.length || saved.some((c) => !this.hiddenColumnsInput.includes(c));
-  },
-
-  /** Set the settings form's inputs to the sheet's saved settings. */
-  resetSettingsInputs() {
-    this.headerRowInput = String(this.loadedSheet.headerRow.rowIndex + 1);
-    this.titleFieldInput = String(this.loadedSheet.titleField?.col ?? '');
-    this.hiddenColumnsInput = this.loadedSheet.hiddenFields.map((f) => String(f.col));
-  },
-
-  /** Save the sheet settings form: the header row (a row number from 1) and title field, whichever changed. */
-  saveSettings() {
-    const headerRowIndex = Number(this.headerRowInput) - 1;
-    if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0) return;
-    const { sheet, fields, headerRow, settings } = this.loadedSheet;
-    const headerChanged = headerRowIndex !== headerRow.rowIndex;
-    const titleChanged = this.titleFieldInput !== String(this.loadedSheet.titleField?.col ?? '');
-    const titleField = fields.find((f) => String(f.col) === this.titleFieldInput) ?? null;
-    const hiddenChanged = this.hiddenColumnsChanged;
-    const hiddenFields = fields.filter((f) => this.hiddenColumnsInput.includes(String(f.col)));
-    const messages = [];
-    if (headerChanged) messages.push(`Row ${headerRowIndex + 1} is now the header row.`);
-    if (titleChanged) messages.push(titleField ? `Records are now named by ${titleField.name}.` : 'Records are now named by their ID.');
-    if (hiddenChanged) messages.push('Columns shown in the list updated.');
-    return this.writeAndRefresh(async () => {
-      if (headerChanged) await sheets.setHeaderRow(this.navState.id, sheet, headerRowIndex, headerRow);
-      const changes = {};
-      if (titleChanged) changes.titleField = titleField;
-      if (hiddenChanged) changes.hiddenFields = hiddenFields;
-      if (titleChanged || hiddenChanged) await sheets.setSheetSettings(this.navState.id, sheet, settings, changes);
-      return this.hashFor({ searchQuery: this.navState.searchQuery });
-    }, messages.join(' '));
-  },
-
-  /** List view: hide a column from the list, remembered in the sheet. */
-  hideColumn(field) {
-    const { sheet, settings } = this.loadedSheet;
-    const hiddenFields = [...this.loadedSheet.hiddenFields, field];
-    return this.writeAndRefresh(async () => {
-      await sheets.setSheetSettings(this.navState.id, sheet, settings, { hiddenFields });
-      return this.hashFor({ searchQuery: this.navState.searchQuery });
-    }, `Column ${field.name} is now hidden from the list.`);
-  },
-
-  /** Anchor a popover just below its menu button (the popover itself is shown by the browser). */
-  placePopover(id, button) {
-    const { left, bottom } = button.getBoundingClientRect();
-    Object.assign(document.getElementById(id).style, { inset: 'auto', top: `${bottom + 4}px`, left: `${left}px` });
-  },
-
-  /** Point the column menu (a popover the button toggles) at a field's header. */
-  openColumnMenu(field, button) {
-    this.columnMenuField = field;
-    this.placePopover('column-menu', button);
-  },
-
-  /** Sheet settings form: point the menu (toggled by the button) at a hidden column's row. */
-  openHiddenColumnMenu(field, button) {
-    this.columnMenuField = field;
-    this.placePopover('hidden-column-menu', button);
-  },
-
-  /** Sheet settings form: show the menu's column in the list again (saved with the form). */
-  showMenuColumn() {
-    document.getElementById('hidden-column-menu').hidePopover();
-    this.hiddenColumnsInput = this.hiddenColumnsInput.filter((c) => c !== String(this.columnMenuField.col));
-  },
-
-  /** Sheet settings form: whether a saved-hidden column is set to be shown again on Save. */
-  willShow(field) {
-    return !this.hiddenColumnsInput.includes(String(field.col));
-  },
-
-  /** Sheet settings form: undo showing the menu's column (it stays hidden). */
-  keepMenuColumnHidden() {
-    document.getElementById('hidden-column-menu').hidePopover();
-    this.hiddenColumnsInput = [...this.hiddenColumnsInput, String(this.columnMenuField.col)];
-  },
-
-  hideMenuColumn() {
-    document.getElementById('column-menu').hidePopover();
-    return this.hideColumn(this.columnMenuField);
-  },
-
   // ---- loading & authorization ----
 
   async loadSelectedSheet() {
@@ -309,80 +217,6 @@ Alpine.data('app', () => ({
     this.phase = 'error';
   },
 
-  // ---- list view ----
-
-  get matchingRecords() {
-    return this.loadedSheet.search(this.navState.searchQuery);
-  },
-
-  get recordCountText() {
-    const total = this.loadedSheet.records.length;
-    const noun = total === 1 ? 'record' : 'records';
-    const matching = this.matchingRecords.length;
-    return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
-  },
-
-  // ---- record pages ----
-
-  get isNewRecord() {
-    return this.navState.recordId === NEW_RECORD;
-  },
-
-  /** The existing record selected in the URL, or null (list view, new record, or not found). */
-  get currentRecord() {
-    return this.loadedSheet?.findRecord(this.navState.recordId) ?? null;
-  },
-
-  resetNewRecordValues() {
-    this.newRecordValues = (this.loadedSheet?.fields ?? []).map(() => '');
-  },
-
-  /** Whether any of a cell's text links somewhere (that `cellLinkHref` allows). */
-  hasLinks(cell) {
-    return cell.segments.some((s) => this.cellLinkHref(s.link));
-  },
-
-  /**
-   * Where a link in a cell goes: resolved against the spreadsheet's URL (Google Sheets' links to sheets
-   * and ranges within the spreadsheet look like `#gid=123`), or null if it isn't a web, email or phone link.
-   */
-  cellLinkHref(link) {
-    if (!link) return null;
-    try {
-      const url = new URL(link, this.googleSheetsSpreadsheetUrl());
-      return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : null;
-    } catch {
-      return null;
-    }
-  },
-
-  /** Link to the sheet in Google Sheets' own UI, highlighting the record's row if given. */
-  googleSheetsUrl(record) {
-    const base = this.googleSheetsSheetUrl(this.navState.gid);
-    return record ? `${base}&range=${record.rowIndex + 1}:${record.rowIndex + 1}` : base;
-  },
-
-  googleSheetsSheetUrl(gid) {
-    return `${this.googleSheetsSpreadsheetUrl()}#gid=${gid}`;
-  },
-
-  googleSheetsSpreadsheetUrl() {
-    return `https://docs.google.com/spreadsheets/d/${this.navState.id}/edit`;
-  },
-
-  /**
-   * The spreadsheet's ID shortened for display, like a short git hash: its first 10 characters (as long as
-   * a typical sheet or record ID; 60 bits of a random ID, so effectively unique) followed by an ellipsis.
-   */
-  get shortSpreadsheetId() {
-    return this.navState.id.length > 10 ? `${this.navState.id.slice(0, 10)}…` : this.navState.id;
-  },
-
-  /** URL hash for the spreadsheet's Sheets page. */
-  spreadsheetHash() {
-    return new NavState({ id: this.navState.id }).toString();
-  },
-
   /**
    * Run a write against the sheet, re-fetch records so the page reflects the sheet's new state, and
    * go to the page whose URL hash `write` returns.
@@ -403,15 +237,7 @@ Alpine.data('app', () => ({
     }
   },
 
-  /** Create a record from the new record form. `addAnother` stays on a blank form afterwards, for entering several in a row. */
-  async createRecord({ addAnother = false } = {}) {
-    const values = this.loadedSheet.cellValues(this.newRecordValues);
-    await this.writeAndRefresh(async () => {
-      const newRecordId = await sheets.createRecord(this.navState.id, this.loadedSheet.sheet, values);
-      return this.hashFor({ recordId: addAnother ? NEW_RECORD : newRecordId });
-    }, 'Record created.');
-    if (addAnother) this.$nextTick(() => document.querySelector('.fields input')?.focus());
-  },
 }));
 
+await includeViews(); // before Alpine looks at the page
 Alpine.start();

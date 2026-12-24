@@ -1,0 +1,53 @@
+<!-- ===== page header: title ===== -->
+
+<template x-if="phase === 'ready'">
+  <div class="page-title">
+    <h1>
+      <template x-if="loadedSheet.sheet && navState.recordId && !currentRecord"><span x-text="pageTitle"></span></template>
+      <!-- A spreadsheet's name, then its ID (linking to this page) and a link to it in Google Sheets, each a link. -->
+      <template x-if="!loadedSheet.sheet">
+        <span class="record-ref">
+          <span x-text="loadedSheet.title"></span>
+          <span class="detail page-type">Spreadsheet</span>
+          <span class="detail">
+            <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="spreadsheetHash()"><img src="images/gsheets-admin.svg" alt="" /></a>
+          </span>
+          <span class="detail">
+            <a class="ref" :href="googleSheetsSpreadsheetUrl()" aria-label="Google Sheets" target="_blank" rel="noopener" title="Open in Google Sheets"><img src="images/google-sheets.svg" alt="" /></a>
+          </span>
+        </span>
+      </template>
+      <!-- A sheet's name, then its ID (linking to this list) and position among the tabs (linking to it in Google Sheets), each a link. -->
+      <template x-if="loadedSheet.sheet && !navState.recordId">
+        <span class="record-ref">
+          <span x-text="loadedSheet.sheet.title"></span>
+          <span class="detail page-type">Sheet</span>
+          <span class="detail">
+            <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor()"><img src="images/gsheets-admin.svg" alt="" /></a>
+          </span>
+          <span class="detail">
+            <a class="ref" :href="googleSheetsUrl()" target="_blank" rel="noopener" title="Open in Google Sheets" :aria-label="`Sheet ${loadedSheet.sheetNumber(loadedSheet.sheet)}`"><img src="images/google-sheets.svg" alt="" /></a>
+          </span>
+          <span class="detail">
+            <button
+              type="button" class="kebab" aria-label="Sheet settings" title="Sheet settings" popovertarget="sheet-settings"
+              @click="placePopover('sheet-settings', $el)"></button>
+          </span>
+        </span>
+      </template>
+      <!-- A record's name, then its ID (linking to the record) and row number (linking to it in Google Sheets), each a link. -->
+      <template x-if="currentRecord">
+        <span class="record-ref">
+          <span class="record-name" x-text="loadedSheet.recordTitle(currentRecord)"></span>
+          <span class="detail page-type">Record</span>
+          <span class="detail">
+            <a class="ref" aria-label="Permanent link to this page" title="Permanent link to this page" :href="hashFor({ recordId: navState.recordId })"><img src="images/gsheets-admin.svg" alt="" /></a>
+          </span>
+          <span class="detail">
+            <a class="ref" :href="googleSheetsUrl(currentRecord)" :aria-label="`Row ${currentRecord.rowIndex + 1}`" target="_blank" rel="noopener" title="Open in Google Sheets"><img src="images/google-sheets.svg" alt="" /></a>
+          </span>
+        </span>
+      </template>
+    </h1>
+  </div>
+</template>

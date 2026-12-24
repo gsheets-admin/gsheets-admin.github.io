@@ -1,0 +1,53 @@
+<!-- ===== record pages: View / Edit tabs ===== -->
+
+<template x-if="phase === 'ready' && currentRecord">
+  <nav class="tabs" aria-label="Record">
+    <ul>
+      <li><a :href="hashFor({ recordId: navState.recordId })" aria-current="page">View</a></li>
+      <!-- Editing is disabled for now. -->
+      <li><a role="link" aria-disabled="true" title="Not implemented yet!">Edit</a></li>
+    </ul>
+  </nav>
+</template>
+
+<!-- ===== record: read-only view ===== -->
+
+<template x-if="phase === 'ready' && currentRecord">
+  <dl class="fields">
+    <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
+      <div>
+        <dt x-text="f.name"></dt>
+        <!-- No whitespace between elements: values keep theirs (white-space: pre-wrap). -->
+        <dd :class="{ empty: !currentRecord.cells[i].value }"><template x-for="(s, j) in currentRecord.cells[i].segments" :key="j"><span><template x-if="cellLinkHref(s.link)"><a :href="cellLinkHref(s.link)" target="_blank" rel="noopener" x-text="s.text"></a></template><template x-if="!cellLinkHref(s.link)"><span x-text="s.text"></span></template></span></template></dd>
+      </div>
+    </template>
+  </dl>
+</template>
+
+<!-- ===== new record form, laid out like the view ===== -->
+
+<template x-if="phase === 'ready' && isNewRecord">
+  <form @submit.prevent="createRecord({ addAnother: $event.submitter?.value === 'add-another' })">
+    <p class="subtitle">Adds a row at the end of the sheet.</p>
+    <div class="fields">
+      <template x-for="(f, i) in loadedSheet.fields" :key="f.col">
+        <div>
+          <label :for="`field-${i}`" x-text="f.name"></label>
+          <input :id="`field-${i}`" x-model="newRecordValues[i]" />
+        </div>
+      </template>
+      <div class="toolbar">
+        <button type="submit" :disabled="isSaving" :aria-busy="isSaving">Create</button>
+        <button type="submit" value="add-another" class="secondary" :disabled="isSaving">Create and add another</button>
+        <a role="button" class="secondary outline" :href="hashFor()">Cancel</a>
+      </div>
+    </div>
+  </form>
+</template>
+
+<template x-if="phase === 'ready' && navState.recordId && !currentRecord && !isNewRecord">
+  <article>
+    <header><strong>Record not found</strong></header>
+    It may have been deleted. <a :href="hashFor()">Back to all records</a>
+  </article>
+</template>

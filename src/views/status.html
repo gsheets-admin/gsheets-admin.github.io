@@ -1,0 +1,53 @@
+<!-- ===== status screens ===== -->
+
+<article x-show="phase === 'landing'">
+  <header><strong>Open a spreadsheet</strong></header>
+  <button @click="chooseSpreadsheet()">Choose from Google Drive</button>
+  <p class="or">or paste its URL:</p>
+  <form @submit.prevent="openPastedSpreadsheetUrl($refs.url.value)">
+    <fieldset role="group">
+      <input x-ref="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" aria-label="Google Sheets URL" />
+      <button type="submit" class="secondary">Open</button>
+    </fieldset>
+  </form>
+  <small>Row 1 of each sheet is treated as field names.</small>
+  <template x-if="recentSpreadsheets.length">
+    <section>
+      <hr />
+      <strong>Recent spreadsheets</strong>
+      <ul>
+        <template x-for="file in recentSpreadsheets" :key="file.hash">
+          <li><a :href="file.hash" x-text="file.name"></a></li>
+        </template>
+      </ul>
+    </section>
+  </template>
+</article>
+
+<article x-show="phase === 'needs-config'">
+  <header><strong>Not configured</strong></header>
+  This deployment has no Google Cloud project settings (<code>config.js</code>) yet; see the README.
+</article>
+
+<article x-show="phase === 'needs-sign-in'">
+  <header><strong>Authorization needed</strong></header>
+  <p>Sign in with Google to let this page access the spreadsheet. You'll stay signed in on this browser for about an hour.</p>
+  <button @click="signIn()">Sign in with Google</button>
+</article>
+
+<article x-show="phase === 'needs-file-access'">
+  <header><strong>Grant access to this spreadsheet</strong></header>
+  <p>
+    This app can only open spreadsheets you explicitly select for it. Choose the spreadsheet in the next dialog to
+    continue. (If it doesn't appear, check that your Google account can open it.)
+  </p>
+  <button @click="requestFileAccess()">Select spreadsheet</button>
+</article>
+
+<article x-show="phase === 'loading'" aria-busy="true">Loading…</article>
+
+<article x-show="phase === 'error'" class="error">
+  <header><strong>Something went wrong</strong></header>
+  <p x-text="errorMessage"></p>
+  <button class="secondary" @click="location.reload()">Reload</button>
+</article>

@@ -1,0 +1,57 @@
+<div id="sheet-settings" class="sheet-settings" popover role="dialog" aria-labelledby="sheet-settings-heading">
+  <button type="button" class="close" aria-label="Close" title="Close" popovertarget="sheet-settings" popovertargetaction="hide">&times;</button>
+  <form class="fields" @submit.prevent="saveSettings()">
+    <h2 id="sheet-settings-heading">Sheet settings</h2>
+    <div>
+      <label for="setting-header-row">Header row</label>
+      <div>
+        <div class="with-action">
+          <input id="setting-header-row" type="number" min="1" step="1" required x-model="headerRowInput" :disabled="isSaving" />
+          <button type="button" class="linklike" :disabled="isSaving" @click="redetectHeaderRow()" title="Detect the header row again, as if none were saved">Re-detect</button>
+        </div>
+        <small>The row holding the field names, counted as in Google Sheets.</small>
+      </div>
+    </div>
+    <div>
+      <label for="setting-record-name">Record name</label>
+      <div>
+        <select id="setting-record-name" x-model="titleFieldInput" :disabled="isSaving">
+          <option value="">Record ID</option>
+          <template x-for="f in loadedSheet.fields" :key="f.col">
+            <option :value="String(f.col)" x-text="`[${f.name}]`"></option>
+          </template>
+        </select>
+        <small>Which field names each record. Used to determine page heading for individual records.</small>
+      </div>
+    </div>
+    <div>
+      <label id="setting-hidden-columns-label">Hidden columns</label>
+      <div>
+        <table class="hidden-columns" aria-labelledby="setting-hidden-columns-label" x-show="loadedSheet.hiddenFields.length">
+          <tbody>
+            <template x-for="f in loadedSheet.hiddenFields" :key="f.col">
+              <tr>
+                <td>
+                  <div class="column-heading">
+                    <span :class="{ 'will-show': willShow(f) }" :title="willShow(f) ? 'Will be shown on save' : null" x-text="f.name"></span>
+                    <button type="button" class="kebab" :disabled="isSaving" :aria-label="`Column settings: ${f.name}`" :title="`Column settings: ${f.name}`" popovertarget="hidden-column-menu" @click="openHiddenColumnMenu(f, $el)"></button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <!-- Inside the settings popover, so opening it doesn't close the settings. -->
+        <div id="hidden-column-menu" class="column-menu" popover>
+          <button type="button" class="linklike" x-show="!willShow(columnMenuField)" @click="showMenuColumn()">Show column in list view</button>
+          <button type="button" class="linklike" x-show="columnMenuField && willShow(columnMenuField)" @click="keepMenuColumnHidden()">Hide column in list view</button>
+        </div>
+        <small x-show="!loadedSheet.hiddenFields.length"><em>None. Hide a column from its heading's settings menu in the list.</em></small>
+        <small>Fields the list view leaves out; records still show all of them. Showing a column again takes effect on Save.</small>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button type="submit" :disabled="isSaving || !hasSettingsChanges" :aria-busy="isSaving">Save</button>
+    </div>
+  </form>
+</div>
