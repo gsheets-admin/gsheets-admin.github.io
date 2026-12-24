@@ -1,1 +1,1 @@
-import './components/gsheets-app.js';
+import './components/app.js';
