@@ -11,10 +11,10 @@
 
 .or { margin: var(--pico-spacing) 0 calc(var(--pico-spacing) * 0.5); color: var(--pico-muted-color); }
 
-/* ---- site header: icon, then breadcrumbs (spreadsheet title first, with no separator before it) ---- */
+/* ---- site header: icon (and the site's name when no spreadsheet is open), then breadcrumbs (spreadsheet title first, with no separator before it) ---- */
 /* Pico pads `body > header` only, and this one is inside <gsheets-app>, so give it the same breathing room. */
 .site-header { display: flex; align-items: center; gap: var(--pico-nav-element-spacing-horizontal); padding-block: var(--pico-block-spacing-vertical); }
-.site-header .brand { display: flex; }
+.site-header .brand { display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; }
 .site-header .brand img { height: 1.5rem; width: 1.5rem; max-width: none; }
 .site-header nav[aria-label='breadcrumb'] { padding: 0; }
 .site-header nav[aria-label='breadcrumb'] ul { margin: 0; }

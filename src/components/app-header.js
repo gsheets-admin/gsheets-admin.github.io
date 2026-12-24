@@ -3,7 +3,7 @@ import { LightElement } from '../dom/light-element.js';
 import { emit } from '../dom/events.js';
 
 /**
- * The site header: the brand link, breadcrumbs (when a spreadsheet is open) and the prompt to refresh when
+ * The site header: the brand link (with the site's name when no spreadsheet is open), breadcrumbs (when a spreadsheet is open) and the prompt to refresh when
  * the spreadsheet has changed elsewhere. Emits `refresh`.
  */
 export class AppHeader extends LightElement {
@@ -16,7 +16,10 @@ export class AppHeader extends LightElement {
   render() {
     return html`
       <header class="container site-header">
-        <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin"><img src="images/gsheets-admin.svg" alt="" width="24" height="24" /></a>
+        <a href="#" class="brand" aria-label="gsheets-admin" title="gsheets-admin">
+          <img src="images/gsheets-admin.svg" alt="" width="24" height="24" />
+          ${this.breadcrumbs ? nothing : html`<strong>gsheets-admin</strong>`}
+        </a>
         ${this.breadcrumbs
           ? html`
               <nav aria-label="breadcrumb">
